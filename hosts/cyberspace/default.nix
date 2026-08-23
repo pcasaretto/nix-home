@@ -196,6 +196,7 @@
 
   virtualisation.docker = {
     enable = true;
+    package = pkgs.docker_29;
   };
 
 # Optional: Add your user to the "docker" group to run docker without sudo
