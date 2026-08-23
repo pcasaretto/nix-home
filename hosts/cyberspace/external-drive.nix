@@ -24,6 +24,7 @@
     "prometheus-exportarr-radarr-exporter"
     "prometheus-exportarr-sonarr-exporter"
   ];
+  mediaServiceUnits = lib.concatStringsSep " " (map (name: "${name}.service") mediaServices);
 
   skipWhenExternalMissing = lib.genAttrs mediaServices (_: {
     # These services are useful only when the external media drive is mounted.
@@ -46,33 +47,53 @@
       exit 0
     fi
 
-    echo "Mount ${mountpoint} is unhealthy, attempting recovery"
+    echo "Mount ${mountpoint} is unhealthy; stopping consumers before recovery"
 
-    # Lazy unmount the zombie
-    ${pkgs.util-linux}/bin/umount -l "${mountpoint}" 2>/dev/null
-
-    # Wait briefly for the old mount to clear
-    sleep 2
-
-    # Check if the device is present
-    DEVICE=$(${pkgs.util-linux}/bin/blkid -U "${driveUuid}" 2>/dev/null)
-    if [ -z "$DEVICE" ]; then
-      echo "Device not present, skipping remount"
+    # Stop every service that may access the filesystem. A normal unmount must
+    # succeed before fsck is allowed to touch the block device.
+    if ! ${pkgs.systemd}/bin/systemctl stop ${mediaServiceUnits}; then
+      echo "Failed to stop all external-drive consumers; refusing filesystem repair"
       exit 1
     fi
 
-    # Filesystem check before remounting
-    ${pkgs.e2fsprogs}/bin/fsck.ext4 -y "$DEVICE" 2>/dev/null || true
+    if ! ${pkgs.util-linux}/bin/umount "${mountpoint}"; then
+      echo "Normal unmount failed; filesystem may still be busy, refusing fsck"
+      exit 1
+    fi
 
-    # Remount
-    ${pkgs.util-linux}/bin/mount "$DEVICE" "${mountpoint}"
+    if ${pkgs.util-linux}/bin/findmnt -rn -t ext4 --target "${mountpoint}" >/dev/null; then
+      echo "Filesystem still appears mounted after unmount; refusing fsck"
+      exit 1
+    fi
+
+    # Resolve the device only after consumers are stopped and the mount is gone.
+    DEVICE=$(${pkgs.util-linux}/bin/blkid -U "${driveUuid}" 2>/dev/null)
+    if [ -z "$DEVICE" ]; then
+      echo "Device not present; services remain stopped"
+      exit 1
+    fi
+
+    # e2fsck exit 0 means clean and 1 means errors were corrected. Any other
+    # status requires manual recovery; never force answers or ignore failures.
+    FSCK_STATUS=0
+    ${pkgs.e2fsprogs}/bin/fsck.ext4 -p "$DEVICE" || FSCK_STATUS=$?
+    if [ "$FSCK_STATUS" -gt 1 ]; then
+      echo "Filesystem repair requires manual intervention (fsck status $FSCK_STATUS)"
+      exit "$FSCK_STATUS"
+    fi
+
+    # Remount through systemd so its mount-unit state stays authoritative.
+    if ! ${pkgs.systemd}/bin/systemctl start "${mountUnit}"; then
+      echo "Failed to remount ${mountpoint}; services remain stopped"
+      exit 1
+    fi
 
     if ${pkgs.util-linux}/bin/findmnt -rn -t ext4 --target "${mountpoint}" >/dev/null && touch "${mountpoint}/.healthcheck" 2>/dev/null; then
       rm -f "${mountpoint}/.healthcheck"
       echo "Recovery complete, restarting services"
-      ${pkgs.systemd}/bin/systemctl restart --no-block ${dependentServices}
+      ${pkgs.systemd}/bin/systemctl restart --no-block ${mediaServiceUnits}
     else
-      echo "Recovery failed"
+      echo "Recovery verification failed; services remain stopped"
       exit 1
     fi
   '';
