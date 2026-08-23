@@ -67,6 +67,10 @@
 
   hardware.asahi.peripheralFirmwareDirectory = ./firmware;
 
+  # The 476 MiB ESP cannot hold kernels for GRUB's default 100 generations.
+  # Keep the current generation plus two rollback entries on /boot.
+  boot.loader.grub.configurationLimit = 3;
+
   nixpkgs = {
     # You can add overlays here
     overlays = [
