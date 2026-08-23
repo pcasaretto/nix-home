@@ -206,11 +206,6 @@
     HandleLidSwitchExternalPower = "ignore";
   };
 
-  # Auto-login on an alternate VT so the user session (services) starts at boot
-  services.getty.autologinUser = "pcasaretto";
-  systemd.services."getty@tty2".enable = true;
-  systemd.services."getty@tty2".wantedBy = ["multi-user.target"];
-
   # Create /etc/bashrc that loads the nix-darwin environment.
   programs.zsh.enable = true;
 
