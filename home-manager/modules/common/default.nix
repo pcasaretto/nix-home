@@ -17,6 +17,7 @@
     ./direnv.nix
     ./ghostty.nix
     ./git.nix
+    ./hermes-agent.nix
     ./kitty.nix
     ./lnav.nix
     ./nushell.nix

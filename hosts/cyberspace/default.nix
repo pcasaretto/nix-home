@@ -95,7 +95,10 @@
   };
 
   home-manager = {
-    extraSpecialArgs = {inherit inputs outputs;};
+    extraSpecialArgs = {
+      inherit inputs outputs;
+      hermesEnvironmentFile = config.sops.templates.hermes-env.path;
+    };
     # useGlobalPkgs = true;
     useUserPackages = true;
     users = {

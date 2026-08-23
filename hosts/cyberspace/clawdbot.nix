@@ -1,18 +1,21 @@
-{ config, pkgs, lib, ... }:
-
 {
+  config,
+  pkgs,
+  lib,
+  ...
+}: {
   # ── Shared group for nix-home repo access ──────────────────────────────────
   # Both pcasaretto and clawdbot can read/write /srv/nix-home.
   users.groups.nix-home = {};
 
   users.users.pcasaretto = {
-    extraGroups = [ "nix-home" ];
+    extraGroups = ["nix-home"];
   };
 
   users.users.clawdbot = {
     isSystemUser = true;
     group = "clawdbot";
-    extraGroups = [ "nix-home" ];
+    extraGroups = ["nix-home"];
     description = "clawdbot Telegram bot service user";
     home = "/var/lib/clawdbot"; # Pi session/state persistence
   };
@@ -33,11 +36,11 @@
   # ── Allow clawdbot to run nixos-rebuild switch ────────────────────────────
   security.sudo.extraRules = [
     {
-      users = [ "clawdbot" ];
+      users = ["clawdbot"];
       commands = [
         {
           command = "/run/current-system/sw/bin/nixos-rebuild";
-          options = [ "NOPASSWD" ];
+          options = ["NOPASSWD"];
         }
       ];
     }
@@ -45,16 +48,16 @@
 
   # ── systemd service ───────────────────────────────────────────────────────
   systemd.services.clawdbot = {
+    # Replaced by the Hermes Agent user gateway.
+    enable = false;
     description = "Pi-powered Telegram bot (clawdbot)";
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    wantedBy = [ "multi-user.target" ];
-
-
+    after = ["network-online.target"];
+    wants = ["network-online.target"];
+    wantedBy = ["multi-user.target"];
 
     environment = {
       TELEGRAM_BOT_TOKEN_FILE = config.sops.secrets.clawdbot-ai-telegram-token.path;
-      ANTHROPIC_API_KEY_FILE  = config.sops.secrets.clawdbot-anthropic-key.path;
+      ANTHROPIC_API_KEY_FILE = config.sops.secrets.clawdbot-anthropic-key.path;
 
       # Comma-separated list of Telegram user IDs allowed to use the bot.
       ALLOWED_USER_IDS = "7363474774";
@@ -78,27 +81,27 @@
 
     serviceConfig = {
       ExecStart = "${pkgs.clawdbot}/bin/clawdbot";
-      User  = "clawdbot";
+      User = "clawdbot";
       Group = "clawdbot";
-      Restart    = "on-failure";
+      Restart = "on-failure";
       RestartSec = 10;
 
       # Pi sessions/auth stored in /var/lib/clawdbot ($STATE_DIRECTORY)
       StateDirectory = "clawdbot";
 
       # /srv/nix-home must be writable for the agent's edit/write/bash tools.
-      ReadWritePaths = [ "/srv/nix-home" ];
+      ReadWritePaths = ["/srv/nix-home"];
 
       # Hardening — relaxed for sudo + filesystem access
-      NoNewPrivileges       = false;  # sudo requires privilege escalation
-      ProtectSystem         = "full";
-      ProtectHome           = false;  # allow reading home dirs if needed
-      PrivateTmp            = true;
-      PrivateDevices        = true;
+      NoNewPrivileges = false; # sudo requires privilege escalation
+      ProtectSystem = "full";
+      ProtectHome = false; # allow reading home dirs if needed
+      PrivateTmp = true;
+      PrivateDevices = true;
       ProtectKernelTunables = true;
-      ProtectKernelModules  = true;
-      ProtectControlGroups  = true;
-      RestrictSUIDSGID      = false;  # sudo is a SUID binary
+      ProtectKernelModules = true;
+      ProtectControlGroups = true;
+      RestrictSUIDSGID = false; # sudo is a SUID binary
     };
   };
 }

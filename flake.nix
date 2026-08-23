@@ -27,8 +27,12 @@
     # Also see the 'unstable-packages' overlay at 'overlays/default.nix'.
 
     # Home manager
-    home-manager.url = "github:nix-community/home-manager"; # master branch for programs.claude-code
+    home-manager.url = "github:nix-community/home-manager/release-25.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs-unstable";
+
+    hermes-agent.url = "github:NousResearch/hermes-agent";
+    hermes-agent.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    hermes-agent.inputs.home-manager.follows = "home-manager";
 
     darwin.url = "github:lnl7/nix-darwin/nix-darwin-25.11";
     darwin.inputs.nixpkgs.follows = "nixpkgs-darwin";
@@ -82,8 +86,8 @@
     fiveetools.inputs.nixpkgs.follows = "nixpkgs-nixos";
 
     mysecrets = {
-       url = "git+https://github.com/pcasaretto/nix-secrets.git?shallow=1";
-       flake = false;
+      url = "git+https://github.com/pcasaretto/nix-secrets.git?shallow=1";
+      flake = false;
     };
   };
 
@@ -113,13 +117,15 @@
   in {
     # Your custom packages
     # Accessible through 'nix build', 'nix shell', etc
-    packages = forAllSystems (system:
-      import ./pkgs (nixpkgsFor system).legacyPackages.${system}
+    packages = forAllSystems (
+      system:
+        import ./pkgs (nixpkgsFor system).legacyPackages.${system}
     );
     # Formatter for your nix files, available through 'nix fmt'
     # Other options beside 'alejandra' include 'nixpkgs-fmt'
-    formatter = forAllSystems (system:
-      (nixpkgsFor system).legacyPackages.${system}.alejandra
+    formatter = forAllSystems (
+      system:
+        (nixpkgsFor system).legacyPackages.${system}.alejandra
     );
 
     # Your custom packages and modifications, exported as overlays
