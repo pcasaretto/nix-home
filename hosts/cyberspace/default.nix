@@ -125,52 +125,50 @@
     })
     (lib.filterAttrs (_: value: value.flake != null) config.nix.registry);
 
-  environment.systemPackages =
-    with pkgs;
-    [
-      # Core utilities
-      git
-      distrobox
-      curl
-      wget
-      htop
-      tree
-      file
-      which
-      rsync
-      lsof
-      iotop
-      sysz
-      dust
-      mprocs
-      pv
-      killall
-      trash-cli
+  environment.systemPackages = with pkgs; [
+    # Core utilities
+    git
+    distrobox
+    curl
+    wget
+    htop
+    tree
+    file
+    which
+    rsync
+    lsof
+    iotop
+    sysz
+    dust
+    mprocs
+    pv
+    killall
+    trash-cli
 
-      # System tools
-      vim
-      nano
-      pciutils
-      usbutils
-      bind.dnsutils
-      nmap
-      traceroute
-      iperf3
-      # Desktop-specific packages
-      pavucontrol
-      wireplumber
-      v4l-utils
-      cheese
-      pipewire
-      bluez
-      bluez-tools
-      pcsclite
-      libfido2
-      iw
-      wirelesstools
+    # System tools
+    vim
+    nano
+    pciutils
+    usbutils
+    bind.dnsutils
+    nmap
+    traceroute
+    iperf3
+    # Desktop-specific packages
+    pavucontrol
+    wireplumber
+    v4l-utils
+    cheese
+    pipewire
+    bluez
+    bluez-tools
+    pcsclite
+    libfido2
+    iw
+    wirelesstools
 
-      pkgs.unstable.claude-code
-    ];
+    pkgs.unstable.claude-code
+  ];
 
   # Deduplicate and optimize nix store
   # nix.optimise.automatic = true;
@@ -199,7 +197,7 @@
     package = pkgs.docker_29;
   };
 
-# Optional: Add your user to the "docker" group to run docker without sudo
+  # Optional: Add your user to the "docker" group to run docker without sudo
 
   # Prevent logind from suspending on lid close; Hyprland handles DPMS + lock instead
   services.logind.settings.Login = {
@@ -230,7 +228,7 @@
   };
 
   time.timeZone = "America/Sao_Paulo";
-  
+
   environment.enableAllTerminfo = true;
 
   system.stateVersion = "25.11";
