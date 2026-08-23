@@ -6,7 +6,7 @@
   driveUuid = "cc461254-dbd7-43fb-9d5d-06c4ccec15f7";
   mountpoint = "/mnt/external";
   mountUnit = "mnt-external.mount";
-  dependentServices = "jellyfin sonarr radarr transmission";
+  expectedMountCheck = "${pkgs.util-linux}/bin/findmnt -rn -M \"${mountpoint}\" -S \"UUID=${driveUuid}\" -t ext4";
 
   mediaServices = [
     "jellyfin"
@@ -37,7 +37,7 @@
 
   watchdogScript = pkgs.writeShellScript "external-drive-watchdog" ''
     # Only check if the mount is supposed to be active
-    if ! ${pkgs.util-linux}/bin/findmnt -rn -t ext4 --target "${mountpoint}" >/dev/null; then
+    if ! ${expectedMountCheck} >/dev/null; then
       exit 0
     fi
 
@@ -61,7 +61,7 @@
       exit 1
     fi
 
-    if ${pkgs.util-linux}/bin/findmnt -rn -t ext4 --target "${mountpoint}" >/dev/null; then
+    if ${expectedMountCheck} >/dev/null; then
       echo "Filesystem still appears mounted after unmount; refusing fsck"
       exit 1
     fi
@@ -88,7 +88,7 @@
       exit 1
     fi
 
-    if ${pkgs.util-linux}/bin/findmnt -rn -t ext4 --target "${mountpoint}" >/dev/null && touch "${mountpoint}/.healthcheck" 2>/dev/null; then
+    if ${expectedMountCheck} >/dev/null && touch "${mountpoint}/.healthcheck" 2>/dev/null; then
       rm -f "${mountpoint}/.healthcheck"
       echo "Recovery complete, restarting services"
       ${pkgs.systemd}/bin/systemctl restart --no-block ${mediaServiceUnits}
@@ -134,18 +134,24 @@ in {
   systemd.services =
     skipWhenExternalMissing
     // {
-      # Self-healing: restart media services when external drive is (re)mounted
-      # Handles the clean case where systemd sees the mount go away and come back
+      # Mount and restart guarded services whenever the UUID symlink appears.
+      # The matching path unit becomes ready again after removal, so this
+      # oneshot must return to inactive rather than using RemainAfterExit.
       external-drive-services-restart = {
         unitConfig.ConditionPathExists = "/dev/disk/by-uuid/${driveUuid}";
-        description = "Restart services after external drive mount";
+        description = "Mount external drive and restart dependent services";
+        wants = [mountUnit];
         after = [mountUnit];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStartPre = "/run/current-system/sw/bin/sleep 3";
-          ExecStart = "/run/current-system/sw/bin/systemctl restart --no-block ${dependentServices}";
-        };
+        serviceConfig.Type = "oneshot";
+        script = ''
+          if ! ${expectedMountCheck} >/dev/null; then
+            echo "External drive did not mount; refusing to start dependent services"
+            exit 1
+          fi
+
+          ${pkgs.coreutils}/bin/sleep 3
+          ${pkgs.systemd}/bin/systemctl restart --no-block ${mediaServiceUnits}
+        '';
       };
 
       # Watchdog: detect zombie mounts (kernel keeps broken mount alive after USB disconnect)
@@ -161,6 +167,15 @@ in {
         };
       };
     };
+
+  systemd.paths.external-drive-services-restart = {
+    description = "Watch for external drive attachment";
+    wantedBy = ["multi-user.target"];
+    pathConfig = {
+      PathExists = "/dev/disk/by-uuid/${driveUuid}";
+      Unit = "external-drive-services-restart.service";
+    };
+  };
 
   systemd.timers.external-drive-watchdog = {
     description = "Periodic health check for external drive";
