@@ -1,10 +1,11 @@
-{ config, pkgs, ... }:
-
-let
+{
+  config,
+  pkgs,
+  ...
+}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
-in
-{
+in {
   # Enable Sonarr TV show management - NO urlbase needed with subdomain
   services.sonarr = {
     enable = true;
@@ -17,31 +18,31 @@ in
 
   # Set API key from sops and disable authentication
   systemd.services.sonarr.preStart = ''
-    CONFIG_FILE="/var/lib/sonarr/config.xml"
-    API_KEY=$(cat ${config.sops.secrets.sonarr-api-key.path})
+        CONFIG_FILE="/var/lib/sonarr/config.xml"
+        API_KEY=$(cat ${config.sops.secrets.sonarr-api-key.path})
 
-    if [ -f "$CONFIG_FILE" ]; then
-      sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
-      sed -i '/<ApiKey>/d' "$CONFIG_FILE"
-      # Also remove any existing UrlBase
-      sed -i '/<UrlBase>/d' "$CONFIG_FILE"
-      sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
-      sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
-    else
-      cat > "$CONFIG_FILE" << EOF
-<Config>
-  <ApiKey>$API_KEY</ApiKey>
-  <AuthenticationMethod>External</AuthenticationMethod>
-</Config>
-EOF
-    fi
+        if [ -f "$CONFIG_FILE" ]; then
+          sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
+          sed -i '/<ApiKey>/d' "$CONFIG_FILE"
+          # Also remove any existing UrlBase
+          sed -i '/<UrlBase>/d' "$CONFIG_FILE"
+          sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
+          sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
+        else
+          cat > "$CONFIG_FILE" << EOF
+    <Config>
+      <ApiKey>$API_KEY</ApiKey>
+      <AuthenticationMethod>External</AuthenticationMethod>
+    </Config>
+    EOF
+        fi
   '';
 
   # Configure Transmission as download client via API
   systemd.services.sonarr-setup = {
     description = "Configure Sonarr download client";
-    after = [ "sonarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["sonarr.service"];
+    wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -98,8 +99,8 @@ EOF
   # Register Sonarr with Prowlarr for automatic indexer syncing
   systemd.services.sonarr-prowlarr-sync = {
     description = "Register Sonarr with Prowlarr";
-    after = [ "sonarr.service" "prowlarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["sonarr.service" "prowlarr.service"];
+    wantedBy = ["multi-user.target"];
 
     restartTriggers = [
       config.sops.secrets.sonarr-api-key.path
@@ -173,7 +174,7 @@ EOF
 
   systemd.paths.sonarr-config-watcher = {
     description = "Watch Sonarr config for changes";
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = ["multi-user.target"];
     pathConfig = {
       PathChanged = "/var/lib/sonarr/config.xml";
     };
@@ -184,7 +185,7 @@ EOF
     serviceConfig.Type = "oneshot";
     script = ''
       echo "Sonarr config changed, triggering sync..."
-      ${pkgs.systemd}/bin/systemctl restart sonarr-prowlarr-sync.service
+      ${pkgs.systemd}/bin/systemctl restart --no-block sonarr-prowlarr-sync.service
     '';
   };
 
@@ -198,15 +199,15 @@ EOF
   ];
 
   systemd.services.sonarr = {
-    requires = [ "mnt-external.mount" ];
-    after = [ "mnt-external.mount" ];
+    requires = ["mnt-external.mount"];
+    after = ["mnt-external.mount"];
     serviceConfig = {
-      SupplementaryGroups = [ "external" ];
+      SupplementaryGroups = ["external"];
     };
   };
 
-  users.users.pcasaretto.extraGroups = [ "media" ];
-  users.users.sonarr.extraGroups = [ "external" ];
+  users.users.pcasaretto.extraGroups = ["media"];
+  users.users.sonarr.extraGroups = ["external"];
 
   # Register in service registry
   services.cyberspace.registeredServices.sonarr = {
@@ -216,7 +217,7 @@ EOF
     icon = "📺";
     enabled = true;
     port = ports.media.sonarr;
-    tags = [ "media" "automation" "tv" ];
+    tags = ["media" "automation" "tv"];
   };
 
   # Configure Caddy reverse proxy
@@ -230,8 +231,8 @@ EOF
   # Configure Telegram notifications via API
   systemd.services.sonarr-telegram-setup = {
     description = "Configure Sonarr Telegram notifications";
-    after = [ "sonarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["sonarr.service"];
+    wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;

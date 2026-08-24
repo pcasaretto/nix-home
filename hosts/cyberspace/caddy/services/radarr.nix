@@ -1,10 +1,11 @@
-{ config, pkgs, ... }:
-
-let
+{
+  config,
+  pkgs,
+  ...
+}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
-in
-{
+in {
   # Enable Radarr movie management - NO urlbase needed with subdomain
   services.radarr = {
     enable = true;
@@ -17,31 +18,31 @@ in
 
   # Set API key from sops and disable authentication
   systemd.services.radarr.preStart = ''
-    CONFIG_FILE="/var/lib/radarr/config.xml"
-    API_KEY=$(cat ${config.sops.secrets.radarr-api-key.path})
+        CONFIG_FILE="/var/lib/radarr/config.xml"
+        API_KEY=$(cat ${config.sops.secrets.radarr-api-key.path})
 
-    if [ -f "$CONFIG_FILE" ]; then
-      sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
-      sed -i '/<ApiKey>/d' "$CONFIG_FILE"
-      # Also remove any existing UrlBase
-      sed -i '/<UrlBase>/d' "$CONFIG_FILE"
-      sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
-      sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
-    else
-      cat > "$CONFIG_FILE" << EOF
-<Config>
-  <ApiKey>$API_KEY</ApiKey>
-  <AuthenticationMethod>External</AuthenticationMethod>
-</Config>
-EOF
-    fi
+        if [ -f "$CONFIG_FILE" ]; then
+          sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
+          sed -i '/<ApiKey>/d' "$CONFIG_FILE"
+          # Also remove any existing UrlBase
+          sed -i '/<UrlBase>/d' "$CONFIG_FILE"
+          sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
+          sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
+        else
+          cat > "$CONFIG_FILE" << EOF
+    <Config>
+      <ApiKey>$API_KEY</ApiKey>
+      <AuthenticationMethod>External</AuthenticationMethod>
+    </Config>
+    EOF
+        fi
   '';
 
   # Configure Transmission as download client via API
   systemd.services.radarr-setup = {
     description = "Configure Radarr download client";
-    after = [ "radarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["radarr.service"];
+    wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -97,8 +98,8 @@ EOF
   # Register Radarr with Prowlarr for automatic indexer syncing
   systemd.services.radarr-prowlarr-sync = {
     description = "Register Radarr with Prowlarr";
-    after = [ "radarr.service" "prowlarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["radarr.service" "prowlarr.service"];
+    wantedBy = ["multi-user.target"];
 
     restartTriggers = [
       config.sops.secrets.radarr-api-key.path
@@ -172,7 +173,7 @@ EOF
 
   systemd.paths.radarr-config-watcher = {
     description = "Watch Radarr config for changes";
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = ["multi-user.target"];
     pathConfig = {
       PathChanged = "/var/lib/radarr/config.xml";
     };
@@ -183,7 +184,7 @@ EOF
     serviceConfig.Type = "oneshot";
     script = ''
       echo "Radarr config changed, triggering sync..."
-      ${pkgs.systemd}/bin/systemctl restart radarr-prowlarr-sync.service
+      ${pkgs.systemd}/bin/systemctl restart --no-block radarr-prowlarr-sync.service
     '';
   };
 
@@ -193,15 +194,15 @@ EOF
   ];
 
   systemd.services.radarr = {
-    requires = [ "mnt-external.mount" ];
-    after = [ "mnt-external.mount" ];
+    requires = ["mnt-external.mount"];
+    after = ["mnt-external.mount"];
     serviceConfig = {
-      SupplementaryGroups = [ "external" ];
+      SupplementaryGroups = ["external"];
     };
   };
 
-  users.users.pcasaretto.extraGroups = [ "media" ];
-  users.users.radarr.extraGroups = [ "external" ];
+  users.users.pcasaretto.extraGroups = ["media"];
+  users.users.radarr.extraGroups = ["external"];
 
   # Register in service registry
   services.cyberspace.registeredServices.radarr = {
@@ -211,7 +212,7 @@ EOF
     icon = "🎬";
     enabled = true;
     port = ports.media.radarr;
-    tags = [ "media" "automation" "movies" ];
+    tags = ["media" "automation" "movies"];
   };
 
   # Configure Caddy reverse proxy
@@ -225,8 +226,8 @@ EOF
   # Configure Telegram notifications via API
   systemd.services.radarr-telegram-setup = {
     description = "Configure Radarr Telegram notifications";
-    after = [ "radarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["radarr.service"];
+    wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;

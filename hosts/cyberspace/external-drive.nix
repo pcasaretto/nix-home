@@ -6,6 +6,7 @@
   driveUuid = "cc461254-dbd7-43fb-9d5d-06c4ccec15f7";
   mountpoint = "/mnt/external";
   mountUnit = "mnt-external.mount";
+  deviceUnit = "dev-disk-by\\x2duuid-cc461254\\x2ddbd7\\x2d43fb\\x2d9d5d\\x2d06c4ccec15f7.device";
   expectedMountCheck = "${pkgs.util-linux}/bin/findmnt -rn -M \"${mountpoint}\" -S \"UUID=${driveUuid}\" -t ext4";
 
   mediaServices = [
@@ -135,14 +136,18 @@ in {
     skipWhenExternalMissing
     // {
       # Mount and restart guarded services whenever the UUID symlink appears.
-      # The matching path unit becomes ready again after removal, so this
-      # oneshot must return to inactive rather than using RemainAfterExit.
+      # Remain active while the device exists so PathExists does not retrigger
+      # this unit continuously. BindsTo resets it when the device disappears.
       external-drive-services-restart = {
         unitConfig.ConditionPathExists = "/dev/disk/by-uuid/${driveUuid}";
         description = "Mount external drive and restart dependent services";
+        bindsTo = [deviceUnit];
         wants = [mountUnit];
-        after = [mountUnit];
-        serviceConfig.Type = "oneshot";
+        after = [deviceUnit mountUnit];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
         script = ''
           if ! ${expectedMountCheck} >/dev/null; then
             echo "External drive did not mount; refusing to start dependent services"
