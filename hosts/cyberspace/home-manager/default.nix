@@ -1,8 +1,4 @@
-{
-  hermesEnvironmentFile,
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
   # You can import other home-manager modules here
   imports = [
     # If you want to use modules your own flake exports (from modules/home-manager):
@@ -18,30 +14,9 @@
     ../../../home-manager/modules/common/doom.nix
   ];
 
-  services.hermes-agent = {
-    enable = true;
-    gateway.enable = true;
-    workingDirectory = "/srv/nix-home";
-    environmentFiles = [hermesEnvironmentFile];
-    environment = {
-      TELEGRAM_ALLOWED_USERS = "7363474774";
-      TELEGRAM_HOME_CHANNEL = "7363474774";
-      TELEGRAM_HOME_CHANNEL_NAME = "Paulo Casaretto";
-    };
-    settings = {
-      model = {
-        provider = "openai-codex";
-        default = "gpt-5.6-sol";
-        base_url = "https://chatgpt.com/backend-api/codex";
-      };
-      terminal.backend = "local";
-    };
-    extraPackages = with pkgs; [
-      jq
-      nix
-      ripgrep
-    ];
-  };
+  # The NixOS module owns the gateway and state. Keep the Home Manager module
+  # pointed at the same HERMES_HOME so its interactive CLI shares that state.
+  services.hermes-agent.hermesHome = "/var/lib/hermes/.hermes";
 
   home = {
     stateVersion = "23.05";

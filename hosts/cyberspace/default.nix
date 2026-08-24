@@ -26,6 +26,10 @@
     # `home-manager` module
     inputs.home-manager.nixosModules.home-manager
 
+    # Hermes gateway as a hardened NixOS system service. Home Manager keeps
+    # providing the interactive CLI, but no longer owns the gateway process.
+    inputs.hermes-agent.nixosModules.default
+
     # sops-nix for secrets management
     inputs.sops-nix.nixosModules.sops
 
@@ -52,6 +56,7 @@
     ./clawdbot.nix
     ./external-drive.nix
     ./ha-mcp.nix
+    ./hermes-agent.nix
     # No longer needed - Caddy handles TLS certs automatically:
     # ./tailscale-certs.nix
   ];
@@ -101,7 +106,6 @@
   home-manager = {
     extraSpecialArgs = {
       inherit inputs outputs;
-      hermesEnvironmentFile = config.sops.templates.hermes-env.path;
     };
     # useGlobalPkgs = true;
     useUserPackages = true;
