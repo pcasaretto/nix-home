@@ -1,0 +1,8 @@
+{
+  "annotations":{"list":[]},"editable":false,"graphTooltip":1,"id":null,"links":[],
+  "panels":[
+    {"datasource":{"type":"loki","uid":"P8E80F9AEF21F6940"},"fieldConfig":{"defaults":{"color":{"mode":"palette-classic"},"unit":"logs/sec"},"overrides":[]},"gridPos":{"h":7,"w":24,"x":0,"y":0},"id":1,"options":{"legend":{"calcs":["lastNotNull"],"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"desc"}},"targets":[{"editorMode":"code","expr":"sum(rate({job=\"systemd-journal\"} |~ \"$search\" [$__interval]))","legendFormat":"log lines/s","queryType":"range","refId":"A"}],"title":"System journal rate","type":"timeseries"},
+    {"datasource":{"type":"loki","uid":"P8E80F9AEF21F6940"},"gridPos":{"h":15,"w":24,"x":0,"y":7},"id":2,"options":{"dedupStrategy":"none","enableInfiniteScrolling":false,"enableLogDetails":true,"prettifyLogMessage":false,"showCommonLabels":false,"showLabels":false,"showTime":true,"sortOrder":"Descending","wrapLogMessage":true},"targets":[{"editorMode":"code","expr":"{job=\"systemd-journal\"} |~ \"$search\"","queryType":"range","refId":"A"}],"title":"System journal","type":"logs"}
+  ],
+  "refresh":"10s","schemaVersion":41,"tags":["cyberspace","logs"],"templating":{"list":[{"current":{"selected":true,"text":".*","value":".*"},"description":"Regular expression; .* matches all logs","hide":0,"label":"Search","name":"search","options":[{"selected":true,"text":".*","value":".*"}],"query":".*","skipUrlSync":false,"type":"textbox"}]},"time":{"from":"now-1h","to":"now"},"timezone":"browser","title":"Cyberspace Logs","uid":"cyberspace-logs","version":1
+}
