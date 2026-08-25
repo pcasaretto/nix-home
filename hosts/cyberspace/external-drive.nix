@@ -24,6 +24,11 @@
     "prometheus-transmission-exporter"
     "prometheus-exportarr-radarr-exporter"
     "prometheus-exportarr-sonarr-exporter"
+    "paperless-web"
+    "paperless-consumer"
+    "paperless-scheduler"
+    "paperless-task-queue"
+    "paperless-admin-init"
   ];
   mediaServiceUnits = lib.concatStringsSep " " (map (name: "${name}.service") mediaServices);
 

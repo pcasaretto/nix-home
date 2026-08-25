@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{...}: {
   imports = [
     ./dashboard.nix
     ./grafana.nix
@@ -18,5 +16,6 @@
     ./spellbook.nix
     ./5etools.nix
     ./planarally.nix
+    ./paperless.nix
   ];
 }

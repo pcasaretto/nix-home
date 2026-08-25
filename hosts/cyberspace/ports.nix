@@ -72,6 +72,12 @@
             default = 8000;
             description = "PlanarAlly virtual tabletop service port";
           };
+
+          paperless = lib.mkOption {
+            type = lib.types.int;
+            default = 28981;
+            description = "Paperless-ngx document management web interface port";
+          };
         };
 
         # Core Monitoring Services (9000-9099)
