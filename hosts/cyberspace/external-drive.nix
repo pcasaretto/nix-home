@@ -10,6 +10,7 @@
   expectedMountCheck = "${pkgs.util-linux}/bin/findmnt -rn -M \"${mountpoint}\" -S \"UUID=${driveUuid}\" -t ext4";
 
   mediaServices = [
+    "bazarr"
     "jellyfin"
     "jellyfin-admin-init"
     "radarr"

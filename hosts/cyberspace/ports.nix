@@ -22,6 +22,12 @@
 
         # Media Management Services (7000-7999, 8000-8999, 9000-9999)
         media = {
+          bazarr = lib.mkOption {
+            type = lib.types.port;
+            default = 6767;
+            description = "Bazarr subtitle management service port";
+          };
+
           radarr = lib.mkOption {
             type = lib.types.int;
             default = 7878;
