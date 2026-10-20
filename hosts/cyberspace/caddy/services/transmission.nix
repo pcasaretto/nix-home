@@ -1,10 +1,7 @@
-{ config, ... }:
-
-let
+{config, ...}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
-in
-{
+in {
   # Enable Transmission BitTorrent daemon
   services.transmission = {
     enable = true;
@@ -44,21 +41,13 @@ in
     home = "/var/lib/transmission";
   };
 
-  systemd.tmpfiles.rules = [
-    "d /mnt/external/downloads 0775 transmission external -"
-    "d /mnt/external/downloads/.incomplete 0775 transmission external -"
-    "d /mnt/external/downloads/sonarr 0775 transmission external -"
-    "d /mnt/external/downloads/radarr 0775 transmission external -"
-    "d /mnt/external/downloads/lidarr 0775 transmission external -"
-  ];
-
   systemd.services.transmission = {
-    requires = [ "mnt-external.mount" ];
-    after = [ "mnt-external.mount" ];
+    requires = ["mnt-external.mount"];
+    after = ["mnt-external.mount"];
   };
 
-  users.users.pcasaretto.extraGroups = [ "external" ];
-  users.users.transmission.extraGroups = [ "external" ];
+  users.users.pcasaretto.extraGroups = ["external"];
+  users.users.transmission.extraGroups = ["external"];
 
   # Register in service registry
   services.cyberspace.registeredServices.transmission = {
@@ -68,7 +57,7 @@ in
     icon = "📥";
     enabled = true;
     port = ports.apps.transmission;
-    tags = [ "download" "torrent" "media" ];
+    tags = ["download" "torrent" "media"];
   };
 
   # Configure Caddy reverse proxy

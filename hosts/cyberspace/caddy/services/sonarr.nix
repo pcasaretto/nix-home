@@ -24,14 +24,17 @@ in {
         if [ -f "$CONFIG_FILE" ]; then
           sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
           sed -i '/<ApiKey>/d' "$CONFIG_FILE"
+          sed -i '/<BindAddress>/d' "$CONFIG_FILE"
           # Also remove any existing UrlBase
           sed -i '/<UrlBase>/d' "$CONFIG_FILE"
           sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
           sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
+          sed -i 's|</Config>|  <BindAddress>127.0.0.1</BindAddress>\n</Config>|' "$CONFIG_FILE"
         else
           cat > "$CONFIG_FILE" << EOF
     <Config>
       <ApiKey>$API_KEY</ApiKey>
+      <BindAddress>127.0.0.1</BindAddress>
       <AuthenticationMethod>External</AuthenticationMethod>
     </Config>
     EOF
@@ -192,11 +195,6 @@ in {
   users.groups.media = {
     gid = 1002;
   };
-
-  systemd.tmpfiles.rules = [
-    "d /mnt/external/media 0775 sonarr media -"
-    "d /mnt/external/media/tv 0775 sonarr media -"
-  ];
 
   systemd.services.sonarr = {
     requires = ["mnt-external.mount"];

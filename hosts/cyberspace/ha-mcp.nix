@@ -28,7 +28,7 @@ in {
   # ha-mcp runs as a private, localhost-only MCP HTTP server. It is intentionally
   # not exposed through Caddy; OpenAI tunnel-client is the only intended remote path.
   virtualisation.oci-containers.containers.ha-mcp = {
-    image = "ghcr.io/homeassistant-ai/ha-mcp:7.9.0";
+    image = "ghcr.io/homeassistant-ai/ha-mcp@sha256:eb7cf2349e4ad99d8a0a55447e8c67a942d35602d9cb455649ff0063de6dfa09";
     pull = "missing";
     cmd = ["ha-mcp-web"];
     environmentFiles = [config.sops.templates.ha-mcp-env.path];
@@ -45,12 +45,65 @@ in {
     extraOptions = [
       "--network=host"
       "--restart=no"
+      "--cap-drop=ALL"
+      "--security-opt=no-new-privileges"
+      "--memory=512m"
+      "--pids-limit=256"
     ];
   };
 
   systemd.services.podman-ha-mcp = {
     after = ["home-assistant.service"];
     wants = ["home-assistant.service"];
+  };
+
+  # Check application readiness rather than merely trusting that conmon and
+  # the container process are alive. A failed endpoint is restarted once and
+  # left failed/visible if it does not recover.
+  systemd.services.container-health-check = {
+    description = "Check Podman application endpoints";
+    after = ["podman-ha-mcp.service" "podman-pihole.service"];
+    wants = ["podman-ha-mcp.service" "podman-pihole.service"];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      probe() {
+        local url="$1"
+        local expected_code="$2"
+        local code
+
+        code=$(${pkgs.curl}/bin/curl --silent --show-error --output /dev/null \
+          --write-out '%{http_code}' --max-time 5 "$url") || return 1
+        [ "$code" = "$expected_code" ]
+      }
+
+      check_and_recover() {
+        local unit="$1"
+        local url="$2"
+        local expected_code="$3"
+
+        probe "$url" "$expected_code" && return 0
+
+        echo "$unit endpoint failed; restarting it once"
+        ${pkgs.systemd}/bin/systemctl restart "$unit"
+        ${pkgs.coreutils}/bin/sleep 5
+        probe "$url" "$expected_code"
+      }
+
+      failed=0
+      check_and_recover podman-pihole.service http://127.0.0.1:${toString ports.apps.piholeWeb}/admin/ 200 || failed=1
+      check_and_recover podman-ha-mcp.service http://127.0.0.1:${toString haMcpPort}/mcp 405 || failed=1
+      exit "$failed"
+    '';
+  };
+
+  systemd.timers.container-health-check = {
+    description = "Periodic Podman application health checks";
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnActiveSec = "2m";
+      OnUnitActiveSec = "5m";
+      RandomizedDelaySec = "30s";
+    };
   };
 
   # OpenAI Secure MCP Tunnel: outbound-only bridge from OpenAI to the private

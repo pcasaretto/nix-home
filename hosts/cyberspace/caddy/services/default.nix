@@ -16,7 +16,8 @@
     ./home-assistant.nix
     ./spellbook.nix
     ./5etools.nix
-    ./planarally.nix
     ./paperless.nix
+    ./guitar-tuner.nix
+    ./razer-control.nix
   ];
 }

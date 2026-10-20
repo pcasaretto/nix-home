@@ -73,12 +73,6 @@
             description = "Open WebUI interface port";
           };
 
-          planarally = lib.mkOption {
-            type = lib.types.int;
-            default = 8000;
-            description = "PlanarAlly virtual tabletop service port";
-          };
-
           paperless = lib.mkOption {
             type = lib.types.int;
             default = 28981;

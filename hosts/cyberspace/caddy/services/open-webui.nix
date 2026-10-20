@@ -1,18 +1,19 @@
-{ config, pkgs, ... }:
-
-let
+{
+  config,
+  pkgs,
+  ...
+}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
   ollamaConfig = config.services.ollama;
   openWebUIPort = ports.apps.openWebUI;
-in
-{
+in {
   # Create systemd service for Open WebUI
   systemd.services.open-webui = {
     description = "Open WebUI - Web Interface for Ollama";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "network.target" "ollama.service" ];
-    wants = [ "ollama.service" ];
+    wantedBy = ["multi-user.target"];
+    after = ["network.target" "ollama.service"];
+    wants = ["ollama.service"];
 
     environment = {
       OLLAMA_BASE_URL = "http://${ollamaConfig.host}:${toString ollamaConfig.port}";
@@ -25,7 +26,7 @@ in
 
     serviceConfig = {
       Type = "simple";
-      ExecStart = "${pkgs.open-webui}/bin/open-webui serve";
+      ExecStart = "${pkgs.open-webui}/bin/open-webui serve --host 127.0.0.1 --port ${toString openWebUIPort}";
       WorkingDirectory = "/var/lib/open-webui";
       StateDirectory = "open-webui";
       Restart = "always";
@@ -37,7 +38,7 @@ in
       NoNewPrivileges = true;
       ProtectSystem = "strict";
       ProtectHome = true;
-      ReadWritePaths = [ "/var/lib/open-webui" ];
+      ReadWritePaths = ["/var/lib/open-webui"];
     };
   };
 
@@ -59,7 +60,7 @@ in
     icon = "💬";
     enabled = true;
     port = openWebUIPort;
-    tags = [ "ai" "chat" "ui" "llm" ];
+    tags = ["ai" "chat" "ui" "llm"];
   };
 
   # Configure Caddy reverse proxy

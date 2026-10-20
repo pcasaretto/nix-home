@@ -67,7 +67,7 @@ in {
   systemd.services.bazarr-telegram-setup = {
     description = "Configure Bazarr Telegram notifications";
     wantedBy = ["multi-user.target" "bazarr.service"];
-    unitConfig.ConditionPathExists = config.systemd.services.bazarr.unitConfig.ConditionPathExists;
+    requires = ["nas-storage-init.service"];
     wants = ["bazarr.service"];
     after = ["bazarr.service"];
     environment = {

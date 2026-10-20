@@ -1,10 +1,11 @@
-{ config, pkgs, ... }:
-
-let
+{
+  config,
+  pkgs,
+  ...
+}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
-in
-{
+in {
   # Enable Prowlarr indexer manager - NO urlbase needed with subdomain
   services.prowlarr = {
     enable = true;
@@ -21,29 +22,32 @@ in
 
   # Set API key from sops and disable authentication
   systemd.services.prowlarr.preStart = ''
-    CONFIG_FILE="/var/lib/prowlarr/config.xml"
-    API_KEY=$(cat ${config.sops.secrets.prowlarr-api-key.path})
+        CONFIG_FILE="/var/lib/prowlarr/config.xml"
+        API_KEY=$(cat ${config.sops.secrets.prowlarr-api-key.path})
 
-    if [ -f "$CONFIG_FILE" ]; then
-      sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
-      sed -i '/<ApiKey>/d' "$CONFIG_FILE"
-      # Also remove any existing UrlBase
-      sed -i '/<UrlBase>/d' "$CONFIG_FILE"
-      sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
-      sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
+        if [ -f "$CONFIG_FILE" ]; then
+          sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
+          sed -i '/<ApiKey>/d' "$CONFIG_FILE"
+          sed -i '/<BindAddress>/d' "$CONFIG_FILE"
+          # Also remove any existing UrlBase
+          sed -i '/<UrlBase>/d' "$CONFIG_FILE"
+          sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
+          sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
+          sed -i 's|</Config>|  <BindAddress>127.0.0.1</BindAddress>\n</Config>|' "$CONFIG_FILE"
 
-      chmod 0640 "$CONFIG_FILE"
-      chgrp media "$CONFIG_FILE" 2>/dev/null || true
-    else
-      cat > "$CONFIG_FILE" << EOF
-<Config>
-  <ApiKey>$API_KEY</ApiKey>
-  <AuthenticationMethod>External</AuthenticationMethod>
-</Config>
-EOF
-      chmod 0640 "$CONFIG_FILE"
-      chgrp media "$CONFIG_FILE" 2>/dev/null || true
-    fi
+          chmod 0640 "$CONFIG_FILE"
+          chgrp media "$CONFIG_FILE" 2>/dev/null || true
+        else
+          cat > "$CONFIG_FILE" << EOF
+    <Config>
+      <ApiKey>$API_KEY</ApiKey>
+      <BindAddress>127.0.0.1</BindAddress>
+      <AuthenticationMethod>External</AuthenticationMethod>
+    </Config>
+    EOF
+          chmod 0640 "$CONFIG_FILE"
+          chgrp media "$CONFIG_FILE" 2>/dev/null || true
+        fi
   '';
 
   systemd.tmpfiles.rules = [
@@ -54,12 +58,12 @@ EOF
   users.users.prowlarr = {
     isSystemUser = true;
     group = "prowlarr";
-    extraGroups = [ "media" ];
+    extraGroups = ["media"];
   };
 
   users.groups.prowlarr = {};
 
-  users.users.pcasaretto.extraGroups = [ "media" ];
+  users.users.pcasaretto.extraGroups = ["media"];
 
   # Register in service registry
   services.cyberspace.registeredServices.prowlarr = {
@@ -69,7 +73,7 @@ EOF
     icon = "🔍";
     enabled = true;
     port = ports.media.prowlarr;
-    tags = [ "media" "automation" "indexer" ];
+    tags = ["media" "automation" "indexer"];
   };
 
   # Configure Caddy reverse proxy
@@ -83,8 +87,8 @@ EOF
   # Configure Telegram notifications via API
   systemd.services.prowlarr-telegram-setup = {
     description = "Configure Prowlarr Telegram notifications";
-    after = [ "prowlarr.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["prowlarr.service"];
+    wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;

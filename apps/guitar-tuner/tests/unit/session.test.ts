@@ -1,0 +1,60 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { AudioSession } from '../../src/audio/session';
+afterEach(() => vi.unstubAllGlobals());
+function setup(permission: Promise<any>) {
+  const close = vi.fn(async () => {});
+  const resume = vi.fn(async () => {});
+  const disconnect = vi.fn();
+  const contexts: any[] = [];
+  const workers: any[] = [];
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn(() => permission) } });
+  vi.stubGlobal('AudioContext', class { state = 'running'; sampleRate = 44100; destination = {}; close = close; resume = resume; onstatechange: any; audioWorklet = { addModule: vi.fn(async () => {}) }; constructor() { contexts.push(this); } createMediaStreamSource() { return { connect: vi.fn(), disconnect }; } });
+  vi.stubGlobal('AudioWorkletNode', class { port = { postMessage: vi.fn(), close: vi.fn() }; connect = vi.fn(); disconnect = disconnect; });
+  vi.stubGlobal('Worker', class { onmessage: any; onerror: any; postMessage = vi.fn(); terminate = vi.fn(); constructor() { workers.push(this); } });
+  vi.stubGlobal('MessageChannel', class { port1 = { close: vi.fn() }; port2 = { close: vi.fn() }; });
+  return { close, resume, contexts, workers, disconnect };
+}
+it('wires a direct channel, uses actual sample rate, rejects stale frames, and releases everything', async () => {
+  const track = { stop: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), getSettings: () => ({ sampleRate: 48000 }) };
+  const env = setup(Promise.resolve({ getTracks: () => [track], getAudioTracks: () => [track] }));
+  const receive = vi.fn();
+  const status = vi.fn();
+  const session = new AudioSession(receive, status);
+  await session.start({ mode: 'cpu', deviceId: 'microphone' });
+  expect(env.workers).toHaveLength(1);
+  expect(env.workers[0].postMessage.mock.calls[0][0]).toMatchObject({ type: 'init', sampleRate: 44100, mode: 'cpu' });
+  const callback = env.workers[0].onmessage;
+  callback({ data: { type: 'frame', frame: { sequence: 4, timestamp: 40 } } });
+  callback({ data: { type: 'frame', frame: { sequence: 3, timestamp: 30 } } });
+  expect(receive).toHaveBeenCalledOnce();
+  session.stop();
+  callback({ data: { type: 'frame', frame: { sequence: 5, timestamp: 50 } } });
+  expect(receive).toHaveBeenCalledOnce();
+  expect(track.stop).toHaveBeenCalledOnce();
+  expect(env.workers[0].terminate).toHaveBeenCalledOnce();
+  expect(env.disconnect).toHaveBeenCalledTimes(2);
+});
+it('reports denied permission and closes the context', async () => {
+  const env = setup(Promise.reject(Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' })));
+  const status = vi.fn();
+  await new AudioSession(vi.fn(), status).start({ mode: 'auto' });
+  expect(status.mock.calls.at(-1)?.[0]).toBe('denied');
+  expect(env.close).toHaveBeenCalledOnce();
+});
+it('releases a permission grant arriving after Stop and resumes synchronously from the gesture', async () => {
+  let grant!: (stream: any) => void;
+  const environment = setup(new Promise(resolve => { grant = resolve; }));
+  const track = { stop: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), getSettings: () => ({}) };
+  const status = vi.fn();
+  const session = new AudioSession(vi.fn(), status);
+  const starting = session.start({ mode: 'cpu' });
+  expect(environment.resume).toHaveBeenCalledOnce();
+  session.stop();
+  grant({ getTracks: () => [track], getAudioTracks: () => [track] });
+  await starting;
+  expect(track.stop).toHaveBeenCalledOnce();
+  expect(environment.close).toHaveBeenCalledOnce();
+  expect(environment.workers).toHaveLength(0);
+  expect(status.mock.calls.at(-1)?.[0]).toBe('idle');
+});

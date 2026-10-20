@@ -5,7 +5,9 @@
 }: let
   inherit (config.services.cyberspace) domain ports;
   paperlessDomain = "paperless.${domain}";
-  paperlessDataDir = "/mnt/external/paperless";
+  paperlessDataDir = "/var/lib/paperless";
+  paperlessMediaDir = "/mnt/external/paperless/media";
+  paperlessConsumptionDir = "${paperlessDataDir}/consume";
   adminInitScript = pkgs.writeText "paperless-admin-init.py" ''
     from django.contrib.auth import get_user_model
 
@@ -32,6 +34,8 @@ in {
     port = ports.apps.paperless;
     domain = paperlessDomain;
     dataDir = paperlessDataDir;
+    mediaDir = paperlessMediaDir;
+    consumptionDir = paperlessConsumptionDir;
 
     # Keep the base install lightweight. Tika/Gotenberg can be enabled later
     # if Office document conversion is needed.
@@ -49,11 +53,11 @@ in {
     };
   };
 
-  # Let Paulo drop files into the consumption directory without making it
-  # world-writable. The later tmpfiles fragment tightens the module default.
+  # Keep ingestion local so inotify works reliably; the live database and
+  # consumption queue remain on Cyberspace while document media uses the NAS.
   users.users.pcasaretto.extraGroups = ["paperless"];
   systemd.tmpfiles.settings."20-paperless-cyberspace" = {
-    "${paperlessDataDir}/consume".d = {
+    "${paperlessConsumptionDir}".d = {
       mode = "2770";
       user = "paperless";
       group = "paperless";

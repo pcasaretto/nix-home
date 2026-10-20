@@ -1,15 +1,17 @@
-{ config, pkgs, ... }:
-
-let
+{
+  config,
+  pkgs,
+  ...
+}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
-in
-{
+in {
   # Enable Jellyfin media server
   services.jellyfin = {
     enable = true;
     package = pkgs.jellyfin;
-    openFirewall = true;
+    # Direct native-app access is restricted to trusted interfaces below.
+    openFirewall = false;
     user = "jellyfin";
     group = "jellyfin";
   };
@@ -17,8 +19,8 @@ in
   # Admin user provisioning service using sops-managed credentials
   systemd.services.jellyfin-admin-init = {
     description = "Initialize Jellyfin admin user from sops secrets";
-    after = [ "jellyfin.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["jellyfin.service"];
+    wantedBy = ["multi-user.target"];
 
     serviceConfig = {
       Type = "oneshot";
@@ -79,22 +81,17 @@ in
   };
 
   systemd.services.jellyfin = {
-    wants = [ "jellyfin-admin-init.service" ];
-    requires = [ "mnt-external.mount" ];
-    after = [ "mnt-external.mount" ];
+    wants = ["jellyfin-admin-init.service"];
+    requires = ["mnt-external.mount"];
+    after = ["mnt-external.mount"];
     serviceConfig = {
-      SupplementaryGroups = [ "external" ];
+      SupplementaryGroups = ["external"];
     };
   };
 
   users.groups.media = {};
-  users.users.pcasaretto.extraGroups = [ "media" ];
-  users.users.jellyfin.extraGroups = [ "media" ];
-
-  systemd.tmpfiles.rules = [
-    "d /mnt/external/media/music 0775 jellyfin media -"
-    "d /mnt/external/media/photos 0775 jellyfin media -"
-  ];
+  users.users.pcasaretto.extraGroups = ["media"];
+  users.users.jellyfin.extraGroups = ["media"];
 
   # Register in service registry
   services.cyberspace.registeredServices.jellyfin = {
@@ -104,7 +101,7 @@ in
     icon = "🎬";
     enabled = true;
     port = ports.media.jellyfin;
-    tags = [ "media" "streaming" "entertainment" ];
+    tags = ["media" "streaming" "entertainment"];
   };
 
   # Configure Caddy reverse proxy with streaming support
@@ -124,6 +121,7 @@ in
     '';
   };
 
-  # Allow direct Jellyfin access on Tailscale for native apps
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ ports.media.jellyfin ];
+  # Allow direct Jellyfin access for native apps on Tailscale and the trusted LAN.
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ports.media.jellyfin];
+  networking.firewall.interfaces.wlan0.allowedTCPPorts = [ports.media.jellyfin];
 }

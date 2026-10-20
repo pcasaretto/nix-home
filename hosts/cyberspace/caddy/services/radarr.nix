@@ -24,14 +24,17 @@ in {
         if [ -f "$CONFIG_FILE" ]; then
           sed -i '/<AuthenticationMethod>/d' "$CONFIG_FILE"
           sed -i '/<ApiKey>/d' "$CONFIG_FILE"
+          sed -i '/<BindAddress>/d' "$CONFIG_FILE"
           # Also remove any existing UrlBase
           sed -i '/<UrlBase>/d' "$CONFIG_FILE"
           sed -i 's|</Config>|  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>|' "$CONFIG_FILE"
           sed -i "s|</Config>|  <ApiKey>$API_KEY</ApiKey>\n</Config>|" "$CONFIG_FILE"
+          sed -i 's|</Config>|  <BindAddress>127.0.0.1</BindAddress>\n</Config>|' "$CONFIG_FILE"
         else
           cat > "$CONFIG_FILE" << EOF
     <Config>
       <ApiKey>$API_KEY</ApiKey>
+      <BindAddress>127.0.0.1</BindAddress>
       <AuthenticationMethod>External</AuthenticationMethod>
     </Config>
     EOF
@@ -187,11 +190,6 @@ in {
       ${pkgs.systemd}/bin/systemctl restart --no-block radarr-prowlarr-sync.service
     '';
   };
-
-  systemd.tmpfiles.rules = [
-    "d /mnt/external/media 0775 radarr media -"
-    "d /mnt/external/media/movies 0775 radarr media -"
-  ];
 
   systemd.services.radarr = {
     requires = ["mnt-external.mount"];

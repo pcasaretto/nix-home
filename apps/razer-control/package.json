@@ -1,0 +1,13 @@
+{
+  "name": "razer-essential-control",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-timeout=10000 tests/*.test.js",
+    "start": "node server.js",
+    "build:standalone": "node scripts/build-standalone.mjs"
+  },
+  "engines": { "node": ">=22" }
+}

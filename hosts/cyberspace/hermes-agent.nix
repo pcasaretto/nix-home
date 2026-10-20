@@ -30,7 +30,7 @@ in {
     settings = {
       model = {
         provider = "openai-codex";
-        default = "gpt-5.6-sol";
+        default = "gpt-6-astra";
         base_url = "https://chatgpt.com/backend-api/codex";
       };
       terminal.backend = "local";
@@ -42,6 +42,26 @@ in {
       ripgrep
     ];
   };
+
+  # Paulo explicitly requested broad passwordless sudo for the Hermes gateway.
+  # This grants the model root-equivalent authority; keep NixOS activation a
+  # separate, human-approved step.
+  security.sudo.extraRules = [
+    {
+      users = ["hermes"];
+      commands = [
+        {
+          command = "ALL";
+          options = ["NOPASSWD"];
+        }
+      ];
+    }
+  ];
+
+  # The upstream service hardening sets NoNewPrivileges=true, which prevents
+  # sudo from changing credentials even with a NOPASSWD rule. Override only
+  # this barrier; the remaining systemd sandbox settings continue to apply.
+  systemd.services.hermes-agent.serviceConfig.NoNewPrivileges = lib.mkForce false;
 
   # Hermes can edit the shared Nix repository. Paulo can use the interactive
   # CLI against the service-owned state without sharing it with clawdbot.

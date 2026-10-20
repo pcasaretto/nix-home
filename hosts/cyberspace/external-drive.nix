@@ -1,16 +1,51 @@
 {
+  config,
   pkgs,
   lib,
   ...
 }: let
   driveUuid = "cc461254-dbd7-43fb-9d5d-06c4ccec15f7";
   mountpoint = "/mnt/external";
-  mountUnit = "mnt-external.mount";
-  deviceUnit = "dev-disk-by\\x2duuid-cc461254\\x2ddbd7\\x2d43fb\\x2d9d5d\\x2d06c4ccec15f7.device";
-  expectedMountCheck = "${pkgs.util-linux}/bin/findmnt -rn -M \"${mountpoint}\" -S \"UUID=${driveUuid}\" -t ext4";
+  nasSource = "192.168.4.30:/volume/79703010-a862-4efe-91e6-ae5deda4e519/.srv/.unifi-drive/Shared_Drive/.data";
 
-  mediaServices = [
+  nasMountCheck = pkgs.writeShellScript "nas-storage-ready" ''
+    set -euo pipefail
+    ${pkgs.util-linux}/bin/findmnt -rn -M "${mountpoint}" -S "${nasSource}" -t nfs >/dev/null
+  '';
+
+  nasDirectoryInit = pkgs.writeShellScript "nas-storage-init" ''
+    set -euo pipefail
+    umask 0002
+    ${pkgs.coreutils}/bin/mkdir -p \
+      "${mountpoint}/backups/cyberspace/pihole" \
+      "${mountpoint}/downloads/.incomplete" \
+      "${mountpoint}/downloads/sonarr" \
+      "${mountpoint}/downloads/radarr" \
+      "${mountpoint}/downloads/lidarr" \
+      "${mountpoint}/media/music" \
+      "${mountpoint}/media/photos" \
+      "${mountpoint}/media/tv" \
+      "${mountpoint}/media/movies" \
+      "${mountpoint}/paperless/media"
+  '';
+
+  paperlessStateCheck = pkgs.writeShellScript "paperless-state-ready" ''
+    set -euo pipefail
+    database=/var/lib/paperless/db.sqlite3
+    if [ ! -s "$database" ]; then
+      echo "Paperless local database is missing; refusing to initialize an empty database"
+      exit 1
+    fi
+    result=$(${pkgs.sqlite}/bin/sqlite3 "$database" 'PRAGMA quick_check;')
+    if [ "$result" != ok ]; then
+      echo "Paperless local database failed SQLite quick_check: $result"
+      exit 1
+    fi
+  '';
+
+  nasConsumers = [
     "bazarr"
+    "bazarr-telegram-setup"
     "jellyfin"
     "jellyfin-admin-init"
     "radarr"
@@ -25,181 +60,108 @@
     "prometheus-transmission-exporter"
     "prometheus-exportarr-radarr-exporter"
     "prometheus-exportarr-sonarr-exporter"
+    "pihole-backup"
+  ];
+  paperlessConsumers = [
     "paperless-web"
     "paperless-consumer"
     "paperless-scheduler"
     "paperless-task-queue"
     "paperless-admin-init"
   ];
-  mediaServiceUnits = lib.concatStringsSep " " (map (name: "${name}.service") mediaServices);
-
-  skipWhenExternalMissing = lib.genAttrs mediaServices (_: {
-    # These services are useful only when the external media drive is mounted.
-    # Do not let them pull mnt-external.mount into the boot transaction when
-    # the drive is absent; skip them cleanly instead.
-    unitConfig.ConditionPathExists = "/dev/disk/by-uuid/${driveUuid}";
-    requires = lib.mkForce [];
-    serviceConfig.TimeoutStartSec = "30s";
-  });
-
-  watchdogScript = pkgs.writeShellScript "external-drive-watchdog" ''
-    # Only check if the mount is supposed to be active
-    if ! ${expectedMountCheck} >/dev/null; then
-      exit 0
-    fi
-
-    # Test write access
-    if touch "${mountpoint}/.healthcheck" 2>/dev/null; then
-      rm -f "${mountpoint}/.healthcheck"
-      exit 0
-    fi
-
-    echo "Mount ${mountpoint} is unhealthy; stopping consumers before recovery"
-
-    # Stop every service that may access the filesystem. A normal unmount must
-    # succeed before fsck is allowed to touch the block device.
-    if ! ${pkgs.systemd}/bin/systemctl stop ${mediaServiceUnits}; then
-      echo "Failed to stop all external-drive consumers; refusing filesystem repair"
-      exit 1
-    fi
-
-    if ! ${pkgs.util-linux}/bin/umount "${mountpoint}"; then
-      echo "Normal unmount failed; filesystem may still be busy, refusing fsck"
-      exit 1
-    fi
-
-    if ${expectedMountCheck} >/dev/null; then
-      echo "Filesystem still appears mounted after unmount; refusing fsck"
-      exit 1
-    fi
-
-    # Resolve the device only after consumers are stopped and the mount is gone.
-    DEVICE=$(${pkgs.util-linux}/bin/blkid -U "${driveUuid}" 2>/dev/null)
-    if [ -z "$DEVICE" ]; then
-      echo "Device not present; services remain stopped"
-      exit 1
-    fi
-
-    # e2fsck exit 0 means clean and 1 means errors were corrected. Any other
-    # status requires manual recovery; never force answers or ignore failures.
-    FSCK_STATUS=0
-    ${pkgs.e2fsprogs}/bin/fsck.ext4 -p "$DEVICE" || FSCK_STATUS=$?
-    if [ "$FSCK_STATUS" -gt 1 ]; then
-      echo "Filesystem repair requires manual intervention (fsck status $FSCK_STATUS)"
-      exit "$FSCK_STATUS"
-    fi
-
-    # Remount through systemd so its mount-unit state stays authoritative.
-    if ! ${pkgs.systemd}/bin/systemctl start "${mountUnit}"; then
-      echo "Failed to remount ${mountpoint}; services remain stopped"
-      exit 1
-    fi
-
-    if ${expectedMountCheck} >/dev/null && touch "${mountpoint}/.healthcheck" 2>/dev/null; then
-      rm -f "${mountpoint}/.healthcheck"
-      echo "Recovery complete, restarting services"
-      ${pkgs.systemd}/bin/systemctl restart --no-block ${mediaServiceUnits}
-    else
-      echo "Recovery verification failed; services remain stopped"
-      exit 1
-    fi
-  '';
 in {
-  # Create dedicated group for external drive access
+  # Keep existing media paths, but mount the verified NAS export at that path.
+  # NFS is intentionally a hard mount for writable application data; an outage
+  # after mount can block filesystem I/O, so the source USB remains preserved.
+  fileSystems."${mountpoint}" = {
+    device = nasSource;
+    fsType = "nfs";
+    options = [
+      "rw"
+      "vers=3"
+      "_netdev"
+      "nofail"
+      "noauto"
+      "x-systemd.automount"
+      "x-systemd.mount-timeout=15s"
+      "hard"
+    ];
+  };
+
+  # Keep the USB source available only on an explicit, read-only rollback mount.
+  # It must be normally unmounted before the NAS takes over /mnt/external.
+  fileSystems."/mnt/external-rollback" = {
+    device = "/dev/disk/by-uuid/${driveUuid}";
+    fsType = "ext4";
+    options = [
+      "ro"
+      "nofail"
+      "noauto"
+      "x-systemd.device-timeout=5s"
+      "errors=remount-ro"
+      "noatime"
+    ];
+  };
+
+  # Preserve the group for existing local service configuration. UniFi Drive's
+  # collaborative NFS export maps client identities through its squash policy.
   users.groups.external = {
     gid = 1001;
   };
 
-  # Mount external SanDisk Extreme drive (ext4)
-  fileSystems."${mountpoint}" = {
-    device = "/dev/disk/by-uuid/${driveUuid}";
-    fsType = "ext4";
-    options = [
-      "nofail" # Don't fail boot if drive is not connected
-      "noauto" # Do not try to mount during boot; services skip if absent
-      "x-systemd.automount" # Mount on demand when the drive is present/accessed
-      "x-systemd.device-timeout=5s" # Do not wait 90s for a missing USB disk
-      "x-systemd.mount-timeout=15s"
-      "errors=remount-ro" # Remount read-only on error
-      "nodelalloc" # Reduce corruption risk on surprise removal
-      "commit=3" # Shorter sync window for USB
-      "noatime" # Fewer unnecessary writes
-    ];
-  };
-
-  # Ensure the mount point and subdirectories exist with proper permissions
-  systemd.tmpfiles.rules = [
-    "d ${mountpoint} 0775 root external -"
-    "d ${mountpoint}/media 0775 pcasaretto external -"
-    "d ${mountpoint}/downloads 0775 pcasaretto external -"
-  ];
-
-  # Apply the external-drive guard to all media services and setup/exporter
-  # oneshots. Several of those services are also enabled by multi-user.target,
-  # and the setup oneshots contain polling loops; without this guard, a missing
-  # USB disk can block the boot transaction and graphical.target.
   systemd.services =
-    skipWhenExternalMissing
+    (lib.genAttrs nasConsumers (name:
+      {
+        requires = ["nas-storage-init.service"];
+        after = ["nas-storage-init.service"];
+      }
+      // lib.optionalAttrs (name == "transmission") {
+        # NFS all-squash ownership is not visible inside PrivateUsers.
+        serviceConfig.PrivateUsers = lib.mkForce false;
+      }))
+    // (lib.genAttrs paperlessConsumers (_: {
+      requires = ["paperless-state-ready.service"];
+      after = ["paperless-state-ready.service"];
+      serviceConfig.PrivateUsers = lib.mkForce false;
+    }))
     // {
-      # Mount and restart guarded services whenever the UUID symlink appears.
-      # Remain active while the device exists so PathExists does not retrigger
-      # this unit continuously. BindsTo resets it when the device disappears.
-      external-drive-services-restart = {
-        unitConfig.ConditionPathExists = "/dev/disk/by-uuid/${driveUuid}";
-        description = "Mount external drive and restart dependent services";
-        bindsTo = [deviceUnit];
-        wants = [mountUnit];
-        after = [deviceUnit mountUnit];
+      nas-storage-ready = {
+        description = "Verify the expected UniFi Drive NFS export is mounted";
+        requires = ["mnt-external.mount"];
+        after = ["mnt-external.mount"];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          ExecStart = nasMountCheck;
         };
-        script = ''
-          if ! ${expectedMountCheck} >/dev/null; then
-            echo "External drive did not mount; refusing to start dependent services"
-            exit 1
-          fi
-
-          ${pkgs.coreutils}/bin/sleep 3
-          ${pkgs.systemd}/bin/systemctl restart --no-block ${mediaServiceUnits}
-        '';
       };
 
-      # Watchdog: detect zombie mounts (kernel keeps broken mount alive after USB disconnect)
-      # The bindsTo approach above can't catch this because systemd still sees the mount as active
-      external-drive-watchdog = {
-        unitConfig.ConditionPathExists = "/dev/disk/by-uuid/${driveUuid}";
-        description = "Health check for external drive mount";
-        after = [mountUnit];
-
+      nas-storage-init = {
+        description = "Initialize required directories on the verified NAS export";
+        requires = ["nas-storage-ready.service"];
+        after = ["nas-storage-ready.service"];
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = watchdogScript;
+          RemainAfterExit = true;
+          ExecStart = nasDirectoryInit;
+        };
+      };
+
+      paperless-state-ready = {
+        description = "Require the migrated local Paperless database before startup";
+        requires = ["nas-storage-init.service"];
+        after = ["nas-storage-init.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          User = config.services.paperless.user;
+          ExecStart = paperlessStateCheck;
         };
       };
     };
 
-  systemd.paths.external-drive-services-restart = {
-    description = "Watch for external drive attachment";
-    wantedBy = ["multi-user.target"];
-    pathConfig = {
-      PathExists = "/dev/disk/by-uuid/${driveUuid}";
-      Unit = "external-drive-services-restart.service";
-    };
-  };
-
-  systemd.timers.external-drive-watchdog = {
-    description = "Periodic health check for external drive";
-    wantedBy = ["timers.target"];
-    timerConfig = {
-      OnBootSec = "60";
-      OnUnitActiveSec = "30";
-    };
-  };
-
-  # Disable USB autosuspend for SanDisk drives to prevent disconnects
+  # Disable autosuspend for the retained SanDisk rollback source.
   services.udev.extraRules = ''
-    # Disable autosuspend for SanDisk USB devices
     ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="0781", ATTR{power/autosuspend}="-1"
   '';
 }
