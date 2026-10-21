@@ -32,7 +32,8 @@ in {
       lpd-enabled = true;
 
       umask = 2;
-      ratio-limit-enabled = false;
+      ratio-limit = 2.0;
+      ratio-limit-enabled = true;
       idle-seeding-limit-enabled = false;
     };
 
