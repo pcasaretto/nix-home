@@ -16,6 +16,10 @@ wireless.iwd = {
        # Ignore malformed DHCP option 24 (DNS domain name)
        # This prevents warnings about malformed embedded options
        nooption domain_name
+
+       # Prefer wired Ethernet over Wi-Fi when both links are available
+       interface enu1u4
+         metric 50
      '';
    };
   };
