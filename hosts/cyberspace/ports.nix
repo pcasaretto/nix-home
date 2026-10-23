@@ -55,6 +55,21 @@
 
         # Application Services (8000-8999, 9000-9999)
         apps = {
+          nomad = lib.mkOption {
+            type = lib.types.port;
+            default = 8088;
+            description = "Project NOMAD backend (localhost only)";
+          };
+          nomadLibrary = lib.mkOption {
+            type = lib.types.port;
+            default = 8092;
+            description = "Kiwix offline library LAN HTTP access";
+          };
+          nomadOffline = lib.mkOption {
+            type = lib.types.port;
+            default = 8089;
+            description = "Project NOMAD offline LAN HTTP access";
+          };
           piholeWeb = lib.mkOption {
             type = lib.types.int;
             default = 8053;

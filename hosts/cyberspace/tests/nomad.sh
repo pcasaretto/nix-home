@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Run from the repository root. These checks do not activate the host.
+set -euo pipefail
+config=$(nix eval --option eval-cache false --json .#nixosConfigurations.cyberspace.config --apply 'c: {
+  backend = c.virtualisation.oci-containers.backend;
+  ollamaHost = c.services.ollama.host;
+  ollamaSocket = c.systemd.sockets.nomad-ollama.socketConfig.ListenStream;
+  ollamaAcceleration = c.services.ollama.acceleration;
+  socketMode = c.systemd.sockets.nomad-ollama.socketConfig.SocketMode;
+  socketDirectoryMode = c.systemd.sockets.nomad-ollama.socketConfig.DirectoryMode;
+  proxyDynamicUser = c.systemd.services.nomad-ollama.serviceConfig.DynamicUser;
+  proxyRequires = c.systemd.services.nomad-ollama.requires;
+  docker = c.virtualisation.docker.enable;
+  dockerBind = c.virtualisation.docker.daemon.settings.ip;
+  bridgeBind = c.virtualisation.docker.daemon.settings.default-network-opts.bridge."com.docker.network.bridge.host_binding_ipv4";
+  adminAccess = c.services.caddy.virtualHosts."nomad.cyberspace.pcasaretto.com".extraConfig;
+  offlineAccess = c.services.caddy.virtualHosts."http://:8089".extraConfig;
+  libraryAccess = c.services.caddy.virtualHosts."http://:8092".extraConfig;
+  unit = {
+    inherit (c.systemd.services.project-nomad) requires;
+    inherit (c.systemd.services.project-nomad.serviceConfig) StateDirectoryMode UMask;
+  };
+  hosts = builtins.attrNames c.services.caddy.virtualHosts;
+  offlinePort = c.services.cyberspace.ports.apps.nomadOffline;
+  interfaces = builtins.mapAttrs (_: v: { inherit (v) allowedTCPPorts; }) c.networking.firewall.interfaces;
+}')
+jq -e '
+  .backend == "podman" and .docker and .dockerBind == "127.0.0.1" and
+  .ollamaHost == "127.0.0.1" and .ollamaAcceleration == "vulkan" and
+  .socketMode == "0600" and .socketDirectoryMode == "0700" and
+  .proxyDynamicUser and (.proxyRequires | index("ollama.service") != null) and
+  .ollamaSocket == "/run/nomad-ollama/api.sock" and
+  (.unit.requires | index("nomad-ollama.socket") != null) and
+  .bridgeBind == "127.0.0.1" and
+  (.adminAccess | contains("Management requires Tailscale")) and
+  (.adminAccess | contains("Sec-Fetch-Site cross-site")) and
+  (.offlineAccess | contains("Management requires Tailscale")) and
+  (.libraryAccess | contains("private_ranges")) and
+  (.libraryAccess | contains("reverse_proxy 127.0.0.1:8090")) and
+  (.interfaces.wlan0.allowedTCPPorts | index(8092) != null) and
+  (.interfaces.enu1u4.allowedTCPPorts | index(8092) != null) and
+  (.interfaces.tailscale0.allowedTCPPorts | index(8092) != null) and
+  (.unit.requires | index("docker.service") != null) and
+  .unit.StateDirectoryMode == "0700" and
+  .unit.UMask == "0077" and
+  (.hosts | index("nomad.cyberspace.pcasaretto.com") != null) and
+  (.hosts | index("http://:8089") != null) and
+  (.interfaces.wlan0.allowedTCPPorts | index(8089) != null) and
+  (.interfaces.tailscale0.allowedTCPPorts | index(8089) != null)
+' <<< "$config"
+script=$(nix eval --option eval-cache false --raw .#nixosConfigurations.cyberspace.config.systemd.services.project-nomad.script)
+bash -n <<< "$script"
+printf 'NOMAD deployment policy and startup syntax: PASS\n'

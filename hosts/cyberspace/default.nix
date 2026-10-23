@@ -57,6 +57,7 @@
     ./external-drive.nix
     ./ha-mcp.nix
     ./hermes-agent.nix
+    ./nomad.nix
     # No longer needed - Caddy handles TLS certs automatically:
     # ./tailscale-certs.nix
   ];

@@ -1,0 +1,111 @@
+# Project NOMAD on Cyberspace
+
+`../nomad.nix` owns NOMAD's systemd lifecycle, Docker runtime, private Caddy
+routes, storage paths, and secret generation. Existing OCI services remain on
+Podman. The Debian installer is not used.
+
+## Access
+
+- Command Center: https://nomad.cyberspace.pcasaretto.com
+- Information Library: https://kiwix.cyberspace.pcasaretto.com
+- Without internet/DNS/TLS: `http://<Cyberspace LAN IP>:8092` (read-only library).
+- Management requires Tailscale or a local SSH tunnel, not just LAN access.
+  `http://<Cyberspace Tailscale IP>:8089` is the DNS/TLS-independent dashboard.
+- Backend ports 8088 and 8090 are localhost-only. Read-only library access is
+  restricted to private/Tailscale source addresses. Do not use Funnel.
+
+NOMAD has Docker socket access and is therefore root-equivalent. Treat everyone
+with access to its management UI as a host administrator. The offline HTTP routes
+are deliberately unencrypted and intended only for a trusted local network.
+
+## Storage and offline readiness
+
+All persistent state is under `/var/lib/project-nomad` on the internal disk:
+
+- `storage/`: downloaded ZIMs, maps, uploads and application data
+- `mysql/`, `redis/`: database and queue persistence
+- `admin.env`, `mysql.env`: generated secrets (never commit these)
+
+The initial content is a small English survival and medical-reference starter
+collection, not a complete Wikipedia mirror. Maps, courses and AI models must be
+downloaded separately. Content added through the UI is persistent application
+state, not part of the Nix store. Do not confuse installing NOMAD with downloading
+all its advertised content.
+
+Back up the entire state directory and the cached Docker images to independent
+storage. For a consistent database backup, stop `project-nomad.service` before
+copying its database directory. Child apps managed by NOMAD have their own Docker
+restart policies and are not stopped by this unit; stop relevant child apps too
+before copying their mutable state. Keep the directory and secrets private.
+
+## ARM build and updates
+
+Upstream currently publishes an amd64-only management image. This configuration
+pins the upstream source revision and builds the same Dockerfile natively for
+ARM64 (`TARGETARCH=arm64`). The first build and image pulls need internet; cached
+images are reused on subsequent starts, including offline boots. A saved admin
+image at `images/admin-54ee30a44902e5c252b477f8685c26ec3064ab72.tar` is loaded
+before attempting a source build if the image is missing. Create that archive
+with `docker save -o <path> localhost/project-nomad:54ee30a44902e5c252b477f8685c26ec3064ab72`.
+Do not prune cached images if offline availability matters.
+
+There is no upstream self-updater or disk-collector sidecar in this deployment.
+Update the pinned revision/hash intentionally, rebuild, verify ARM compatibility,
+and keep the previous image for rollback. Source pinning is not a fully hermetic
+image build: the upstream Dockerfile fetches Debian/npm dependencies, and its base
+image and UI-managed app image tags can move. MySQL and Redis are pinned to ARM64
+manifest digests. Preserve working images for
+recovery rather than assuming a future rebuild without internet will work.
+
+Docker defaults new published ports to localhost. Newly installed apps need
+explicit private Caddy routes to be accessed remotely. The Kiwix route is already
+provided. Set Kiwix's persistent launch override through
+`PUT /api/system/services/custom-url` with
+`{"service_name":"nomad_kiwix_server","custom_url":"https://kiwix.cyberspace.pcasaretto.com"}`;
+keep its catalog `ui_location` port unchanged. Some optional upstream app images
+may not support ARM64.
+
+## Shared native Ollama
+
+NOMAD uses the existing NixOS Ollama service, not a second model server. Set
+`POST /api/ollama/configure-remote` to
+`{"remoteUrl":"http://host.docker.internal:11434"}`. This persistent UI configuration
+reuses existing chat models. Qdrant is provided by the Nix-managed Compose stack.
+
+The private Compose `ollama-host` sidecar forwards TCP to a read-only mounted
+Unix socket. The socket-activated NixOS proxy connects only to native Ollama's
+localhost port. Nothing is published on the LAN, Ollama's binding stays
+`127.0.0.1`, and its Vulkan configuration and model directory are unchanged.
+Open WebUI continues using that same service. An embedding model may still be
+needed for document ingestion; it is separate from existing chat models.
+
+The proxy uses Docker's private `host.docker.internal` alias because Ollama's
+localhost DNS-rebinding protection rejects arbitrary Host headers. No broad
+OLLAMA_ORIGINS allowance is needed.
+
+Qdrant's official ARM64 container aborts on Asahi's 16 KiB memory pages because
+of its bundled jemalloc. The stack instead loads a Nix-built OCI image using
+nixpkgs Qdrant and its page-size-compatible allocator. Qdrant is private to the
+NOMAD network, has no host ports, and keeps its data in `storage/qdrant` and
+snapshots in `storage/qdrant-snapshots`. Its image tag is derived from the image
+build rather than just the package version, so packaging changes are deployed.
+The startup script adopts only an incompatible `nomad_qdrant` container while
+preserving that bind mount, then updates exactly its catalog row with the custom
+image and disables in-app auto-updates. Upgrade this component through Nix, not
+NOMAD's service installer. The Nix image omits Qdrant's optional web dashboard;
+its REST/gRPC APIs remain available internally.
+
+## Verification
+
+From the repository root:
+
+```sh
+bash hosts/cyberspace/tests/nomad.sh
+nix flake check --no-build
+nix build --no-link .#nixosConfigurations.cyberspace.config.system.build.toplevel
+```
+
+After activation, verify `project-nomad.service`, Docker container health,
+`/api/health`, both offline HTTP ports, and an actual article in the library.
+A successful system build or health endpoint alone does not prove that content
+has been downloaded or can be read offline.
