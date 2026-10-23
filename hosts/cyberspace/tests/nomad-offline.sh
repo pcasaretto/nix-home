@@ -6,7 +6,7 @@ name="nomad-offline-check-$$"
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
 docker run --detach --name "$name" --pull=never --network=none --read-only \
-  --volume /var/lib/project-nomad/storage/zim:/data:ro \
+  --volume /mnt/external/nomad/storage/zim:/data:ro \
   ghcr.io/kiwix/kiwix-serve:3.8.1 \
   --library /data/kiwix-library.xml --address=all >/dev/null
 pid=$(docker inspect --format '{{.State.Pid}}' "$name")

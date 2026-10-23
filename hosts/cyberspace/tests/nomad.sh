@@ -11,6 +11,9 @@ config=$(nix eval --option eval-cache false --json .#nixosConfigurations.cybersp
   proxyDynamicUser = c.systemd.services.nomad-ollama.serviceConfig.DynamicUser;
   proxyRequires = c.systemd.services.nomad-ollama.requires;
   docker = c.virtualisation.docker.enable;
+  dockerRequires = c.systemd.services.docker.requires;
+  dockerMounts = c.systemd.services.docker.unitConfig.RequiresMountsFor;
+  dockerGuards = c.systemd.services.docker.serviceConfig.ExecStartPre;
   dockerBind = c.virtualisation.docker.daemon.settings.ip;
   bridgeBind = c.virtualisation.docker.daemon.settings.default-network-opts.bridge."com.docker.network.bridge.host_binding_ipv4";
   adminAccess = c.services.caddy.virtualHosts."nomad.cyberspace.pcasaretto.com".extraConfig;
@@ -26,11 +29,15 @@ config=$(nix eval --option eval-cache false --json .#nixosConfigurations.cybersp
 }')
 jq -e '
   .backend == "podman" and .docker and .dockerBind == "127.0.0.1" and
+  (.dockerRequires | index("nas-storage-ready.service") != null) and
+  (.dockerMounts | index("/mnt/external/nomad/storage") != null) and
+  (.dockerGuards | map(tostring) | any(contains("nomad-nas-ready"))) and
   .ollamaHost == "127.0.0.1" and .ollamaAcceleration == "vulkan" and
   .socketMode == "0600" and .socketDirectoryMode == "0700" and
   .proxyDynamicUser and (.proxyRequires | index("ollama.service") != null) and
   .ollamaSocket == "/run/nomad-ollama/api.sock" and
   (.unit.requires | index("nomad-ollama.socket") != null) and
+  (.unit.requires | index("nas-storage-ready.service") != null) and
   .bridgeBind == "127.0.0.1" and
   (.adminAccess | contains("Management requires Tailscale")) and
   (.adminAccess | contains("Sec-Fetch-Site cross-site")) and

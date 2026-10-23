@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
@@ -11,6 +12,18 @@
     sha256 = "1j99zk2q6h7frzb246ja5z4w0lsh6pgs4qj2mc56czfqjypnv8g4";
   };
   root = "/var/lib/project-nomad";
+  bulkRoot = "/mnt/external/nomad/storage";
+  nasGuard = pkgs.writeShellScript "nomad-nas-ready" ''
+    set -euo pipefail
+    # Check the real export every time, including Docker's automatic restart
+    # path. Never accept an empty local directory below an absent NAS mount.
+    # findmnt can include covered mounts (including systemd's autofs).
+    # Inspect the last/topmost entry without filtering away a local overmount.
+    mapfile -t mounts < <(${pkgs.util-linux}/bin/findmnt -rn -T /mnt/external -o TARGET,SOURCE,FSTYPE)
+    actual="''${mounts[-1]:-}"
+    expected='/mnt/external ${config.fileSystems."/mnt/external".device}'
+    [[ "$actual" == "$expected nfs" || "$actual" == "$expected nfs4" ]]
+  '';
   # The upstream ARM64 image's bundled jemalloc assumes 4 KiB pages. Nixpkgs
   # links a page-size-compatible allocator for this 16 KiB-page Asahi host.
   qdrantName = "localhost/nomad-qdrant:${qdrantImage.imageTag}";
@@ -41,11 +54,15 @@
         container_name = "nomad_admin";
         restart = "unless-stopped";
         ports = ["127.0.0.1:${toString ports.apps.nomad}:8080"];
-        volumes = ["${root}/storage:/app/storage" "/var/run/docker.sock:/var/run/docker.sock"];
+        volumes = [
+          "${bulkRoot}:/app/storage"
+          "${root}/storage/logs:/app/storage/logs"
+          "/var/run/docker.sock:/var/run/docker.sock"
+        ];
         env_file = ["${root}/admin.env"];
         environment = {
           NODE_ENV = "production";
-          NOMAD_STORAGE_PATH = "${root}/storage";
+          NOMAD_STORAGE_PATH = bulkRoot;
           PORT = "8080";
           HOST = "0.0.0.0";
           URL = "https://nomad.${domain}";
@@ -160,6 +177,15 @@ in {
     };
   };
 
+  # All Docker workloads on this host belong to NOMAD. Gate the daemon too:
+  # otherwise restart=unless-stopped could bypass the application unit on boot.
+  systemd.services.docker = {
+    requires = ["nas-storage-ready.service"];
+    after = ["nas-storage-ready.service"];
+    unitConfig.RequiresMountsFor = [bulkRoot];
+    serviceConfig.ExecStartPre = lib.mkBefore [nasGuard];
+  };
+
   systemd.sockets.nomad-ollama = {
     description = "Private NOMAD access to native Ollama";
     wantedBy = ["sockets.target"];
@@ -190,8 +216,8 @@ in {
   systemd.services.project-nomad = {
     description = "Project NOMAD offline knowledge server";
     wantedBy = ["multi-user.target"];
-    requires = ["docker.service" "nomad-ollama.socket"];
-    after = ["docker.service" "nomad-ollama.socket" "network-online.target"];
+    requires = ["docker.service" "nomad-ollama.socket" "nas-storage-ready.service"];
+    after = ["docker.service" "nomad-ollama.socket" "nas-storage-ready.service" "network-online.target"];
     wants = ["network-online.target"];
     path = [docker pkgs.coreutils pkgs.openssl];
     serviceConfig = {
@@ -203,11 +229,12 @@ in {
       TimeoutStartSec = "45min";
       TimeoutStopSec = "120s";
       ExecStop = "${composeCommand} stop --timeout 60";
+      ExecStartPre = [nasGuard];
     };
     script = ''
       # Kiwix runs unprivileged and needs to traverse its bind-mount root.
       # The parent StateDirectory remains 0700 to protect generated secrets.
-      install -d -m 0755 ${root}/storage ${root}/storage/zim
+      install -d -m 0755 ${root}/storage/logs ${bulkRoot} ${bulkRoot}/zim
       if [ ! -e ${root}/admin.env ] && [ ! -e ${root}/mysql.env ]; then
         password=$(openssl rand -hex 32)
         printf 'APP_KEY=%s\nDB_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$password" > ${root}/admin.env.tmp

@@ -20,11 +20,33 @@ are deliberately unencrypted and intended only for a trusted local network.
 
 ## Storage and offline readiness
 
-All persistent state is under `/var/lib/project-nomad` on the internal disk:
+Bulk content lives on the NAS at `/mnt/external/nomad/storage`, mounted as
+`/app/storage` in NOMAD. `NOMAD_STORAGE_PATH` uses that same host path, so newly
+created library containers use the NAS too. ZIMs, maps, uploaded source documents,
+and their small content manifests live there; capacity checks report NAS space.
 
-- `storage/`: downloaded ZIMs, maps, uploads and application data
+The following state stays on the internal SSD under `/var/lib/project-nomad`:
+
 - `mysql/`, `redis/`: database and queue persistence
-- `admin.env`, `mysql.env`: generated secrets (never commit these)
+- `storage/qdrant`, `storage/qdrant-snapshots`: search index and snapshots
+- `storage/logs`: overlaid into the admin container as local logs
+- `images/`, `admin.env`, `mysql.env`: recovery image and private generated secrets
+
+Native Ollama and its model directory are unchanged. The NAS is assumed to be
+available; this is internet-independent storage, not NAS-independent storage.
+Docker and the application require the verified NFS export, and re-check its
+exact source/type before startup so missing NAS storage cannot silently become
+an empty local directory. The daemon-level dependency also covers NOMAD-managed
+child containers with automatic restart policies. Revisit that dependency before
+adding unrelated Docker workloads; existing Podman workloads are unaffected.
+
+The former local bulk files in `storage/zim`, `storage/maps`, etc. are retained
+for at least a seven-day soak period and are not automatically deleted or kept
+in sync. They are a pre-cutover rollback copy, not an active second library.
+Before rollback, stop NOMAD and Kiwix, reconcile any post-cutover NAS writes and
+associated metadata, then restore the prior local-storage configuration. Never
+blindly switch to the stale local copy. Future UI-installed apps default to NAS
+storage; review database/filesystem requirements before enabling additional apps.
 
 The initial content is a small English survival and medical-reference starter
 collection, not a complete Wikipedia mirror. Maps, courses and AI models must be
@@ -32,8 +54,9 @@ downloaded separately. Content added through the UI is persistent application
 state, not part of the Nix store. Do not confuse installing NOMAD with downloading
 all its advertised content.
 
-Back up the entire state directory and the cached Docker images to independent
-storage. For a consistent database backup, stop `project-nomad.service` before
+Back up both `/mnt/external/nomad/storage` and `/var/lib/project-nomad`
+(including cached Docker images) to independent storage. A NAS alone is not a
+backup. For a consistent database backup, stop `project-nomad.service` before
 copying its database directory. Child apps managed by NOMAD have their own Docker
 restart policies and are not stopped by this unit; stop relevant child apps too
 before copying their mutable state. Keep the directory and secrets private.
@@ -105,7 +128,19 @@ nix flake check --no-build
 nix build --no-link .#nixosConfigurations.cyberspace.config.system.build.toplevel
 ```
 
-After activation, verify `project-nomad.service`, Docker container health,
+After activation, run the NAS guard and live storage acceptance tests in the
+host mount namespace, then exercise real library content and shared Ollama:
+
+```sh
+sudo nsenter -t 1 -m -- bash /srv/nix-home/hosts/cyberspace/tests/nomad-nas-guard.sh
+sudo nsenter -t 1 -m -- bash /srv/nix-home/hosts/cyberspace/tests/nomad-nas.sh
+sudo nsenter -t 1 -m -- bash /srv/nix-home/hosts/cyberspace/tests/nomad-offline.sh
+sudo nsenter -t 1 -m -- bash /srv/nix-home/hosts/cyberspace/tests/nomad-ollama.sh
+```
+
+The guard's negative test uses an isolated mount namespace, never disrupting the
+host NAS. It does not simulate every network outage or replace a reboot test.
+Also verify `project-nomad.service`, Docker container health,
 `/api/health`, both offline HTTP ports, and an actual article in the library.
 A successful system build or health endpoint alone does not prove that content
 has been downloaded or can be read offline.
