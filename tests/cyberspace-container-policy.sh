@@ -21,6 +21,7 @@ config=$(nix eval --json '.#nixosConfigurations.cyberspace.config' --apply '
     prowlarrPreStart = x.systemd.services.prowlarr.preStart;
     jellyfinOpenFirewall = x.services.jellyfin.openFirewall;
     jellyfinLanPorts = x.networking.firewall.interfaces.wlan0.allowedTCPPorts;
+    jellyfinWiredLanPorts = x.networking.firewall.interfaces.enu1u4.allowedTCPPorts;
     piholeBackupService = builtins.hasAttr "pihole-backup" x.systemd.services;
     piholeBackupTimer = builtins.hasAttr "pihole-backup" x.systemd.timers;
     containerHealthService = builtins.hasAttr "container-health-check" x.systemd.services;
@@ -53,6 +54,7 @@ jq -e '
   (.prowlarrPreStart | contains("<BindAddress>127.0.0.1</BindAddress>")) and
   .jellyfinOpenFirewall == false and
   (.jellyfinLanPorts | index(8096) != null) and
+  (.jellyfinWiredLanPorts | index(8096) != null) and
   .piholeBackupService and .piholeBackupTimer and
   .containerHealthService and .containerHealthTimer and
   .containerHealthOnActiveSec == "2m" and

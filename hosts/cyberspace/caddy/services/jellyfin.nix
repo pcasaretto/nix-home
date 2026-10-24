@@ -124,4 +124,5 @@ in {
   # Allow direct Jellyfin access for native apps on Tailscale and the trusted LAN.
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ports.media.jellyfin];
   networking.firewall.interfaces.wlan0.allowedTCPPorts = [ports.media.jellyfin];
+  networking.firewall.interfaces.enu1u4.allowedTCPPorts = [ports.media.jellyfin];
 }
