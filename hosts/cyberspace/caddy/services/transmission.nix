@@ -8,8 +8,11 @@ in {
 
     settings = {
       download-dir = "/mnt/external/downloads";
+      # The NAS exposes hidden incomplete directories as nested NFS mounts.
+      # Disable staging there so partial and completed files stay in the
+      # category directory on the downloads mount.
       incomplete-dir = "/mnt/external/downloads/.incomplete";
-      incomplete-dir-enabled = true;
+      incomplete-dir-enabled = false;
 
       rpc-bind-address = "127.0.0.1";
       rpc-port = ports.apps.transmission;
