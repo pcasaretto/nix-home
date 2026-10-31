@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
@@ -197,7 +198,7 @@ in {
     serviceConfig = {
       SupplementaryGroups = ["external"];
       # Let Bazarr (also in media) create subtitles in new movie folders.
-      UMask = "0002";
+      UMask = lib.mkForce "0002";
     };
   };
 

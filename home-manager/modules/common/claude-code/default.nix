@@ -50,10 +50,14 @@ in {
     enable = true;
     package = null; # Managed externally (not via nix)
 
-    memory.source = ./memory-personal.md;
+    context = lib.mkIf pkgs.stdenv.hostPlatform.isLinux ./memory-personal.md;
+    memory.source = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin ./memory-personal.md;
 
     commandsDir = ./commands;
-    skillsDir = combinedSkillsDir;
+    # Home Manager 26.05 uses `skills` instead of the older `skillsDir`;
+    # keep the 25.11 macOS configuration on its existing option.
+    skills = lib.mkIf pkgs.stdenv.hostPlatform.isLinux commonSkills;
+    skillsDir = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin combinedSkillsDir;
     agentsDir = ./agents;
   };
 

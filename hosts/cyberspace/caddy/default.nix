@@ -7,7 +7,7 @@ let
   # Caddy with Cloudflare DNS plugin for Let's Encrypt DNS-01 challenge
   caddyWithCloudflare = pkgs.caddy.withPlugins {
     plugins = [ "github.com/caddy-dns/cloudflare@v0.2.2" ];
-    hash = "sha256-deM83dbUzh1rUoGETEk5VPTl5VWDsEwxovz+iikVpjQ=";
+    hash = "sha256-4QbLyUaZ+5P+ZOotM6D3w275RDD/NaprzMS2orX7I6I=";
   };
 
   # Common TLS config for all services

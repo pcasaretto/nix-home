@@ -43,6 +43,7 @@ in {
         admin_user = "admin";
         # Use sops-nix for password management
         admin_password = "$__file{${config.sops.secrets.grafana-admin-password.path}}";
+        secret_key = "$__file{${config.sops.secrets.grafana-secret-key.path}}";
         disable_gravatar = true;
       };
 

@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 
 let
   inherit (config.services.cyberspace) domain;
@@ -10,7 +10,7 @@ in
     enable = true;
     host = "127.0.0.1";
     port = ports.ai.ollama;
-    acceleration = "vulkan";
+    package = pkgs.ollama-vulkan;
   };
 
   # Register in service registry

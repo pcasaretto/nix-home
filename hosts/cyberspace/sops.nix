@@ -21,6 +21,14 @@
     group = "grafana";
   };
 
+  # Preserve Grafana's existing encryption key across the 26.05 upgrade.
+  sops.secrets.grafana-secret-key = {
+    sopsFile = ./secrets/grafana-secret-key.yaml;
+    owner = "grafana";
+    group = "grafana";
+    mode = "0400";
+  };
+
   sops.secrets.pcasaretto-password-hash = {
     sopsFile = "${inputs.mysecrets}/secrets/cyberspace.yaml";
     neededForUsers = true;
