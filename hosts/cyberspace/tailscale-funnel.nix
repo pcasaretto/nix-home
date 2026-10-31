@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{config, pkgs, ...}: {
   systemd.services.tailscale-funnel = {
     description = "Tailscale Funnel for public services";
     after = [
@@ -16,7 +16,7 @@
       Type = "oneshot";
       RemainAfterExit = true;
     };
-    path = [pkgs.tailscale pkgs.jq];
+    path = [config.services.tailscale.package pkgs.jq];
     script = ''
       # Wait for Tailscale to be fully connected
       for i in $(seq 1 30); do
