@@ -60,7 +60,8 @@ in {
     backend = "podman";
 
     containers.pihole = {
-      image = "docker.io/pihole/pihole@sha256:f7d1be836e3bc608b56d82fc9904f5a831cdfbc0dc9c6d58f94e4c985c70038b";
+      # 2026.10.1 (multi-arch index; linux/arm64 present). Security fixes in 2026.10.0.
+      image = "docker.io/pihole/pihole@sha256:30f803ad5dd60ff96cc0a63008a2e9271af481c1b0399a182192b2e91152c1f9";
 
       ports = [
         "${toString piholeDnsPort}:53/tcp"
