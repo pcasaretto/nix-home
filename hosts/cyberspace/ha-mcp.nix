@@ -28,7 +28,8 @@ in {
   # ha-mcp runs as a private, localhost-only MCP HTTP server. It is intentionally
   # not exposed through Caddy; OpenAI tunnel-client is the only intended remote path.
   virtualisation.oci-containers.containers.ha-mcp = {
-    image = "ghcr.io/homeassistant-ai/ha-mcp@sha256:eb7cf2349e4ad99d8a0a55447e8c67a942d35602d9cb455649ff0063de6dfa09";
+    # v8.7.0 multi-arch index with linux/arm64; retain the v8 API contract.
+    image = "ghcr.io/homeassistant-ai/ha-mcp@sha256:600677bbd7574dfb59682e40d6945f73fcc8852d3684b3671506602473942448";
     pull = "missing";
     cmd = ["ha-mcp-web"];
     environmentFiles = [config.sops.templates.ha-mcp-env.path];
