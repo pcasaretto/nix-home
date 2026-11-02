@@ -34,8 +34,10 @@
     home-manager-nixos.url = "github:nix-community/home-manager/release-26.05";
     home-manager-nixos.inputs.nixpkgs.follows = "nixpkgs-nixos";
 
-    hermes-agent.url = "github:NousResearch/hermes-agent";
-    hermes-agent.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    # Pinned post-v0.22.5: fixes brotlicffi, Pillow and PyJWT in the uv lock.
+    hermes-agent.url = "github:NousResearch/hermes-agent/9a56be3d860533bd6c5551476ed0a65a6f4a3917";
+    # The newer runtime builds with its own tested nixpkgs pin; the host's
+    # patched 26.05 patchelf derivation currently fails to apply its patch.
     hermes-agent.inputs.home-manager.follows = "home-manager";
 
     darwin.url = "github:lnl7/nix-darwin/nix-darwin-25.11";
