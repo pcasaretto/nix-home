@@ -6,11 +6,27 @@
 }: let
   inherit (config.services.cyberspace) domain ports;
   revision = "54ee30a44902e5c252b477f8685c26ec3064ab72";
-  image = "localhost/project-nomad:${revision}";
+  # Security rebuild: new tag prevents reusing the pre-fix image/archive.
+  image = "localhost/project-nomad:${revision}-security-20261031";
+  # 3.8.2, ARM64 manifest present; refreshed Alpine dependencies.
+  kiwixImage = "ghcr.io/kiwix/kiwix-serve@sha256:e478554a9920412eeb5ce1d73f24e4b28445ebed233187cdd03c623c32be46a5";
   source = builtins.fetchTarball {
     url = "https://github.com/Crosstalk-Solutions/project-nomad/archive/${revision}.tar.gz";
     sha256 = "1j99zk2q6h7frzb246ja5z4w0lsh6pgs4qj2mc56czfqjypnv8g4";
   };
+  baseImage = "localhost/project-nomad:${revision}";
+  # Patch the already validated ARM64 app image in-place as a new image layer.
+  # A clean upstream rebuild currently fails when libzim's downloader silently
+  # leaves a partial archive; retain the previous compiled app and update OS libs.
+  securityDockerfile = pkgs.writeText "nomad-security.Dockerfile" ''
+    FROM ${baseImage}
+    RUN set -eux; \
+        apt-get update; \
+        apt-get upgrade -y; \
+        dpkg --compare-versions "$(dpkg-query -W libbrotli1 | cut -f 2)" ge '1.0.9-2+deb12u1'; \
+        test "$(node --version)" = 'v22.23.4'; \
+        rm -rf /var/lib/apt/lists/*
+  '';
   root = "/var/lib/project-nomad";
   bulkRoot = "/mnt/external/nomad/storage";
   nasGuard = pkgs.writeShellScript "nomad-nas-ready" ''
@@ -244,15 +260,20 @@ in {
       fi
       test -s ${root}/admin.env
       test -s ${root}/mysql.env
-      # Upstream publishes amd64 only. Build natively from pinned source;
-      # cached locally so normal restarts and offline boots require no network.
-      if ! docker image inspect ${image} >/dev/null 2>&1; then
+      # Upstream publishes amd64 only. A validated ARM64 base image is kept
+      # locally (or loaded from the saved recovery archive). Build from pinned
+      # source only on an entirely new host, then apply Debian security updates.
+      if ! docker image inspect ${baseImage} >/dev/null 2>&1; then
         if [ -s ${root}/images/admin-${revision}.tar ]; then
           docker load --input ${root}/images/admin-${revision}.tar
         else
-          docker build --build-arg TARGETARCH=arm64 --build-arg VERSION=source-${revision} \
-            --build-arg VCS_REF=${revision} -t ${image} ${source}
+          docker build --pull --build-arg TARGETARCH=arm64 --build-arg VERSION=source-${revision} \
+            --build-arg VCS_REF=${revision} -t ${baseImage} ${source}
         fi
+        docker image inspect ${baseImage} >/dev/null
+      fi
+      if ! docker image inspect ${image} >/dev/null 2>&1; then
+        docker build --no-cache -f ${securityDockerfile} -t ${image} ${source}
         docker image inspect ${image} >/dev/null
       fi
       if ! docker image inspect ${qdrantName} >/dev/null 2>&1; then
@@ -273,20 +294,26 @@ in {
         fi
       fi
       ${composeCommand} up -d --wait --wait-timeout 300 --pull missing
-      # Keep the upstream catalog from replacing the Asahi-compatible image.
-      # This is a scoped, parameterized migration of one seeded service row.
-      docker exec --env NOMAD_QDRANT_IMAGE=${qdrantName} nomad_admin node --input-type=module -e '
+      # Pin Qdrant and Kiwix catalog entries to their verified local images.
+      # Parameterized updates affect exactly one row per service.
+      docker exec --env NOMAD_QDRANT_IMAGE=${qdrantName} \
+        --env NOMAD_KIWIX_IMAGE=${kiwixImage} nomad_admin node --input-type=module -e '
         import mysql from "mysql2/promise";
         const db = await mysql.createConnection({
           host: process.env.DB_HOST, user: process.env.DB_USER,
           password: process.env.DB_PASSWORD, database: process.env.DB_DATABASE
         });
         try {
-          const [result] = await db.execute(
-            "UPDATE services SET container_image=?, is_user_modified=1, auto_update_enabled=0 WHERE service_name=?",
-            [process.env.NOMAD_QDRANT_IMAGE, "nomad_qdrant"]
-          );
-          if (result.affectedRows !== 1) throw new Error("Expected exactly one Qdrant catalog row");
+          for (const [name, image] of [
+            ["nomad_qdrant", process.env.NOMAD_QDRANT_IMAGE],
+            ["nomad_kiwix_server", process.env.NOMAD_KIWIX_IMAGE],
+          ]) {
+            const [result] = await db.execute(
+              "UPDATE services SET container_image=?, is_user_modified=1, auto_update_enabled=0 WHERE service_name=?",
+              [image, name]
+            );
+            if (result.affectedRows !== 1) throw new Error(`Expected exactly one catalog row for ''${name}`);
+          }
         } finally { await db.end(); }
       '
     '';

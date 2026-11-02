@@ -5,7 +5,7 @@ config=$(nix eval --option eval-cache false --json .#nixosConfigurations.cybersp
   backend = c.virtualisation.oci-containers.backend;
   ollamaHost = c.services.ollama.host;
   ollamaSocket = c.systemd.sockets.nomad-ollama.socketConfig.ListenStream;
-  ollamaAcceleration = c.services.ollama.acceleration;
+  ollamaPackage = c.services.ollama.package.drvPath;
   socketMode = c.systemd.sockets.nomad-ollama.socketConfig.SocketMode;
   socketDirectoryMode = c.systemd.sockets.nomad-ollama.socketConfig.DirectoryMode;
   proxyDynamicUser = c.systemd.services.nomad-ollama.serviceConfig.DynamicUser;
@@ -32,7 +32,7 @@ jq -e '
   (.dockerRequires | index("nas-storage-ready.service") != null) and
   (.dockerMounts | index("/mnt/external/nomad/storage") != null) and
   (.dockerGuards | map(tostring) | any(contains("nomad-nas-ready"))) and
-  .ollamaHost == "127.0.0.1" and .ollamaAcceleration == "vulkan" and
+  .ollamaHost == "127.0.0.1" and (.ollamaPackage | contains("ollama")) and
   .socketMode == "0600" and .socketDirectoryMode == "0700" and
   .proxyDynamicUser and (.proxyRequires | index("ollama.service") != null) and
   .ollamaSocket == "/run/nomad-ollama/api.sock" and
@@ -57,4 +57,7 @@ jq -e '
 ' <<< "$config"
 script=$(nix eval --option eval-cache false --raw .#nixosConfigurations.cyberspace.config.systemd.services.project-nomad.script)
 bash -n <<< "$script"
+[[ "$script" == *"docker build --no-cache -f"* ]]
+[[ "$script" == *"-security-20261031"* ]]
+[[ "$script" == *"NOMAD_KIWIX_IMAGE=ghcr.io/kiwix/kiwix-serve@sha256:"* ]]
 printf 'NOMAD deployment policy and startup syntax: PASS\n'

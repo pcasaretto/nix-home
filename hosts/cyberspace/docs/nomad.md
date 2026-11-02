@@ -65,12 +65,14 @@ before copying their mutable state. Keep the directory and secrets private.
 
 Upstream currently publishes an amd64-only management image. This configuration
 pins the upstream source revision and builds the same Dockerfile natively for
-ARM64 (`TARGETARCH=arm64`). The first build and image pulls need internet; cached
-images are reused on subsequent starts, including offline boots. A saved admin
-image at `images/admin-54ee30a44902e5c252b477f8685c26ec3064ab72.tar` is loaded
-before attempting a source build if the image is missing. Create that archive
-with `docker save -o <path> localhost/project-nomad:54ee30a44902e5c252b477f8685c26ec3064ab72`.
-Do not prune cached images if offline availability matters.
+ARM64 (`TARGETARCH=arm64`). The previously verified ARM64 application image
+is reused as a base for a new security image; a `--no-cache` overlay upgrades
+Debian packages and fails unless `libbrotli1` includes Bookworm's fix for
+CVE-2026-111497 and Node is the patched `22.23.4`. The new image tag prevents
+silently reusing the vulnerable base. A saved archive of the **base** image
+may be loaded for recovery, but is never used as the patched final image.
+After building the security image, keep it cached for offline starts. A clean
+source build on a new machine still needs network access (including libzim).
 
 There is no upstream self-updater or disk-collector sidecar in this deployment.
 Update the pinned revision/hash intentionally, rebuild, verify ARM compatibility,

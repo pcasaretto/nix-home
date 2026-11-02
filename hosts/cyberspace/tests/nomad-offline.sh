@@ -7,7 +7,7 @@ trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
 docker run --detach --name "$name" --pull=never --network=none --read-only \
   --volume /mnt/external/nomad/storage/zim:/data:ro \
-  ghcr.io/kiwix/kiwix-serve:3.8.1 \
+  ghcr.io/kiwix/kiwix-serve@sha256:e478554a9920412eeb5ce1d73f24e4b28445ebed233187cdd03c623c32be46a5 \
   --library /data/kiwix-library.xml --address=all >/dev/null
 pid=$(docker inspect --format '{{.State.Pid}}' "$name")
 test "$pid" -gt 0

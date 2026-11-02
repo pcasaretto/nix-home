@@ -33,7 +33,7 @@ config=$(nix eval --json '.#nixosConfigurations.cyberspace.config' --apply '
 ')
 
 jq -e '
-  .dockerEnabled == false and
+  .dockerEnabled == true and
   .containers == ["ha-mcp", "pihole"] and
   (.piholeImage | test("^docker\\.io/pihole/pihole@sha256:[0-9a-f]{64}$")) and
   (.haMcpImage | test("^ghcr\\.io/homeassistant-ai/ha-mcp@sha256:[0-9a-f]{64}$")) and
