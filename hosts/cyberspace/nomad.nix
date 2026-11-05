@@ -134,7 +134,8 @@
         mem_limit = "64m";
       };
       mysql = {
-        image = "mysql:8.0@sha256:213bbfaf699693a40a20a12bb4342d2589a15a3dc7153db698eaed252a92458e";
+        # Fresh 8.4 LTS data directory; preserve mysql/ (8.0) for rollback.
+        image = "mysql:8.4.13@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902";
         container_name = "nomad_mysql";
         restart = "unless-stopped";
         env_file = ["${root}/mysql.env"];
@@ -142,7 +143,7 @@
           MYSQL_DATABASE = "nomad";
           MYSQL_USER = "nomad_user";
         };
-        volumes = ["${root}/mysql:/var/lib/mysql"];
+        volumes = ["${root}/mysql84:/var/lib/mysql"];
         healthcheck = {
           test = ["CMD" "mysqladmin" "ping" "-h" "localhost"];
           interval = "10s";
@@ -260,6 +261,10 @@ in {
       fi
       test -s ${root}/admin.env
       test -s ${root}/mysql.env
+      # The 8.4 data directory must be restored and verified before activation.
+      # Fail closed rather than letting Docker silently initialize an empty DB.
+      test -s ${root}/mysql84/auto.cnf
+      test -s ${root}/mysql84-ready.sha256
       # Upstream publishes amd64 only. A validated ARM64 base image is kept
       # locally (or loaded from the saved recovery archive). Build from pinned
       # source only on an entirely new host, then apply Debian security updates.

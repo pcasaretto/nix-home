@@ -60,4 +60,5 @@ bash -n <<< "$script"
 [[ "$script" == *"docker build --no-cache -f"* ]]
 [[ "$script" == *"-security-20261031"* ]]
 [[ "$script" == *"NOMAD_KIWIX_IMAGE=ghcr.io/kiwix/kiwix-serve@sha256:"* ]]
+[[ "$script" == *"test -s /var/lib/project-nomad/mysql84/auto.cnf"* ]]
 printf 'NOMAD deployment policy and startup syntax: PASS\n'
