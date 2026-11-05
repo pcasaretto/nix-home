@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{pkgs, inputs, ...}: {
   # You can import other home-manager modules here
   imports = [
     # If you want to use modules your own flake exports (from modules/home-manager):
@@ -16,7 +16,12 @@
 
   # The NixOS module owns the gateway and state. Keep the Home Manager module
   # pointed at the same HERMES_HOME so its interactive CLI shares that state.
-  services.hermes-agent.hermesHome = "/var/lib/hermes/.hermes";
+  services.hermes-agent = {
+    hermesHome = "/var/lib/hermes/.hermes";
+    package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+      git = pkgs.git;
+    };
+  };
 
   home = {
     stateVersion = "23.05";

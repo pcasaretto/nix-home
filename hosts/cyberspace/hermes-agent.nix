@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -11,6 +12,11 @@
 in {
   services.hermes-agent = {
     enable = true;
+    # Use host Git/Curl, which links to the fixed Brotli 1.2.1, rather than
+    # the upstream Hermes flake's older toolchain.
+    package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+      git = pkgs.git;
+    };
 
     # The NixOS module creates and hardens a dedicated service account.
     user = "hermes";
