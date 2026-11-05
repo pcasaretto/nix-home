@@ -8,8 +8,12 @@
 		withUWSM = true;  # Proper systemd integration
 # set the flake package
 		package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
-# portal package in sync
-		portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
+		# Keep the portal source paired with the pinned Hyprland flake, but build
+		# against 26.05 Qt/Brotli 1.2.1 instead of its older nested nixpkgs.
+		portalPackage = pkgs.xdg-desktop-portal-hyprland.overrideAttrs (_: {
+			version = "1.4.0+date=2026-07-18_08d99f7";
+			src = inputs.hyprland.inputs.xdph;
+		});
 	};
     hardware.graphics = {
       package = pkgs.unstable.mesa;

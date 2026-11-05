@@ -19,7 +19,11 @@ in
   wayland.windowManager.hyprland = {
     enable = true;
     package = inputs.hyprland.packages.${sys}.hyprland;
-    portalPackage = inputs.hyprland.packages.${sys}.xdg-desktop-portal-hyprland;
+    # Same pinned portal source as Hyprland, linked to the patched host Qt/Brotli.
+    portalPackage = pkgs.xdg-desktop-portal-hyprland.overrideAttrs (_: {
+      version = "1.4.0+date=2026-07-18_08d99f7";
+      src = inputs.hyprland.inputs.xdph;
+    });
   };
 
   # Polkit authentication agent

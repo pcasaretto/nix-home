@@ -97,6 +97,24 @@
       outputs.overlays.additions
       outputs.overlays.modifications
       outputs.overlays.unstable-packages
+      # Keep the Open WebUI Brotli decoder fixed without replacing its entire
+      # Python package set.
+      (final: prev: {
+        open-webui = prev.open-webui.overridePythonAttrs (old: {
+          dependencies = builtins.map (dep:
+            if (dep.pname or null) == "brotlicffi" then
+              prev.python3Packages.brotlicffi.overridePythonAttrs (_old: rec {
+                version = "1.2.1.0";
+                src = final.fetchPypi {
+                  pname = "brotlicffi";
+                  inherit version;
+                  hash = "sha256-XQuJ6Vn2Q6q0xYwVwG4eh7b2YF5eiMPBwo9c4cWMTl8=";
+                };
+              })
+            else dep
+          ) old.dependencies;
+        });
+      })
       outputs.overlays.spellbook
       outputs.overlays.fiveetools
 
