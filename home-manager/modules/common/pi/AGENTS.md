@@ -35,18 +35,9 @@ Use it to gather clarification, preferences, or decisions interactively rather t
 - When you need specific details (names, paths, configurations) before proceeding
 - Before making destructive or hard-to-reverse changes
 
-**How it works:**
-- Pass one question object or an array of question objects in `questions`
-- Each question needs `id`, `question`, and a short 1-2 word `label`
-- Omit `options` for free-form text input
-- Use `options` for predefined choices; options can be strings or `{ label, value, description?, recommended? }` objects
-- Questions are multi-select by default; set `multi: false` when the user should choose exactly one option
-- Returns structured `answers`, `skipped`, and `unanswered` data so you can continue your work
+**Tool schema:**
 
-**Examples:**
-- Clarify scope: `ask({ questions: { id: "scope", label: "Scope", question: "Which files should I refactor?", multi: false, options: ["All files in src/", "Only the changed files", "Let me specify"] } })`
-- Choose approach: `ask({ questions: { id: "migration", label: "Migration", question: "How should I handle the migration?", multi: false, options: ["Add a new column", "Rename the existing column"] } })`
-- Get input: `ask({ questions: { id: "name", label: "Name", question: "What should the new component be called?" } })`
+Use the schema of the available `ask` tool.
 
 **Don't overuse it.** If the user's intent is clear, just proceed. Use it when genuine ambiguity exists, not to be overly cautious.
 
