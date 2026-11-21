@@ -85,6 +85,14 @@ in {
     "L+ /var/lib/hermes/.gitconfig - - - - ${hermesGitConfig}"
   ];
 
+  # Gateway control state must not be group/other writable. Keep the shared
+  # repository ACLs below separate from the private Hermes control directory.
+  system.activationScripts.hermes-agent-control-permissions = lib.stringAfter ["hermes-agent-setup"] ''
+    if test -d /var/lib/hermes/.hermes; then
+      ${pkgs.coreutils}/bin/chmod go-w /var/lib/hermes/.hermes
+    fi
+  '';
+
   # Repair the repository's existing nogroup ownership and install a default
   # ACL so files created by either Paulo or Hermes remain writable by both.
   system.activationScripts.hermes-agent-repository-access = lib.stringAfter ["hermes-agent-setup"] ''
