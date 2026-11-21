@@ -39,6 +39,11 @@ in {
         default = "gpt-6-astra";
         base_url = "https://chatgpt.com/backend-api/codex";
       };
+      # Keep orchestration on Astra; run delegated implementation work on Luna.
+      delegation = {
+        provider = "openai-codex";
+        model = "gpt-6-luna";
+      };
       terminal.backend = "local";
     };
 
