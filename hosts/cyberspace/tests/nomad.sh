@@ -61,4 +61,9 @@ bash -n <<< "$script"
 [[ "$script" == *"-security-20261031"* ]]
 [[ "$script" == *"NOMAD_KIWIX_IMAGE=ghcr.io/kiwix/kiwix-serve@sha256:"* ]]
 [[ "$script" == *"test -s /var/lib/project-nomad/mysql84/auto.cnf"* ]]
+[[ "$script" == *"docker build --pull=false -f"*"nomad-mysql-security.Dockerfile"* ]]
+[[ "$script" == *"localhost/nomad-mysql:8.4.13-security-20261105"* ]]
+compose_path=$(grep -oE '/nix/store/[^[:space:]]+-nomad-compose.json' <<< "$script" | head -1)
+[[ -n "$compose_path" ]]
+jq -e '.services.mysql.image == "localhost/nomad-mysql:8.4.13-security-20261105" and (.services.mysql.volumes | index("/var/lib/project-nomad/mysql84:/var/lib/mysql") != null)' "$compose_path" >/dev/null
 printf 'NOMAD deployment policy and startup syntax: PASS\n'

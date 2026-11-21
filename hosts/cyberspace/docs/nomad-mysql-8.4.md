@@ -1,7 +1,12 @@
 # Project NOMAD: MySQL 8.4 LTS migration
 
-The Compose declaration uses a pinned 8.4 image and a **new** `mysql84/` bind
-mount. Do not reuse `mysql/` with 8.4: upgrades can change the data files and
+The Compose declaration uses a locally rebuilt image based on pinned MySQL
+8.4.13 and a **new** `mysql84/` bind mount. The local security layer replaces
+the upstream Go 1.24.6 `gosu` entrypoint binary with `gosu` 1.20 built using
+Go 1.26.10, and replaces MySQL Shell's bundled certifi 2026.2.25 with
+2026.10.19. Its source, Go dependencies, and Python wheel are hash-pinned in
+`nomad.nix`; the service builds the image before Compose starts it. Do not
+reuse `mysql/` with 8.4: upgrades can change the data files and
 make rollback to 8.0 impossible. The one-shot NOMAD unit refuses to start
 unless `mysql84/auto.cnf` and `mysql84-ready.sha256` exist.
 

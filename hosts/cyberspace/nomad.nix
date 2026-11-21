@@ -27,6 +27,37 @@
         test "$(node --version)" = 'v22.23.4'; \
         rm -rf /var/lib/apt/lists/*
   '';
+  # Replace the upstream image's Go 1.24.6 gosu (entrypoint privilege drop)
+  # with the current upstream release built by the patched host Go toolchain.
+  fixedGosu = pkgs.gosu.overrideAttrs (final: prev: {
+    version = "1.20";
+    src = pkgs.fetchFromGitHub {
+      owner = "tianon";
+      repo = "gosu";
+      rev = final.version;
+      hash = "sha256-uF7ZxW56NqFbTizXrttXT+l6yq+6ptSc1csYDNu1Gnw=";
+    };
+    vendorHash = "sha256-wu5xczAvRH3CqsE+1+0w4aoxrM5RYm/yZSeXilKH1Jc=";
+  });
+  fixedCertifiWheel = pkgs.fetchurl {
+    url = "https://files.pythonhosted.org/packages/c4/51/29046e48f693c54e5b7412216d447a1d8362c9653148d98c02cdf65fa733/certifi-2026.10.19-py3-none-any.whl";
+    hash = "sha256-QtNTQMxbm6eOgY3b/wxbHCt3neRIo0D9G5ifX6hnDhs=";
+  };
+  mysqlImage = "localhost/nomad-mysql:8.4.13-security-20261105";
+  mysqlBuildContext = pkgs.runCommand "nomad-mysql-security-context" {nativeBuildInputs = [pkgs.unzip];} ''
+    mkdir -p $out/certifi
+    cp ${fixedGosu}/bin/gosu $out/gosu
+    unzip -q ${fixedCertifiWheel} -d $out/certifi
+  '';
+  mysqlSecurityDockerfile = pkgs.writeText "nomad-mysql-security.Dockerfile" ''
+    FROM mysql:8.4.13@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    COPY gosu /usr/local/bin/gosu
+    COPY certifi/ /usr/lib/mysqlsh/lib/python3.13/site-packages/
+    RUN set -eu; \
+        rm -rf /usr/lib/mysqlsh/lib/python3.13/site-packages/certifi-2026.2.25.dist-info; \
+        gosu --version | grep -F '1.20 (go1.26.10'; \
+        test -s /usr/lib/mysqlsh/lib/python3.13/site-packages/certifi-2026.10.19.dist-info/METADATA
+  '';
   root = "/var/lib/project-nomad";
   bulkRoot = "/mnt/external/nomad/storage";
   nasGuard = pkgs.writeShellScript "nomad-nas-ready" ''
@@ -135,7 +166,8 @@
       };
       mysql = {
         # Fresh 8.4 LTS data directory; preserve mysql/ (8.0) for rollback.
-        image = "mysql:8.4.13@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902";
+        # Rebuilt from the pinned 8.4.13 image with fixed gosu and certifi.
+        image = mysqlImage;
         container_name = "nomad_mysql";
         restart = "unless-stopped";
         env_file = ["${root}/mysql.env"];
@@ -280,6 +312,10 @@ in {
       if ! docker image inspect ${image} >/dev/null 2>&1; then
         docker build --no-cache -f ${securityDockerfile} -t ${image} ${source}
         docker image inspect ${image} >/dev/null
+      fi
+      if ! docker image inspect ${mysqlImage} >/dev/null 2>&1; then
+        docker build --pull=false -f ${mysqlSecurityDockerfile} -t ${mysqlImage} ${mysqlBuildContext}
+        docker image inspect ${mysqlImage} >/dev/null
       fi
       if ! docker image inspect ${qdrantName} >/dev/null 2>&1; then
         docker load --input ${qdrantImage}
