@@ -2,12 +2,25 @@
 	inputs,
 		pkgs,
 		...
-}: {
+}: let
+  # Retain the pinned compositor while replacing its nested libjxl/Brotli
+  # edge with the host's fixed Brotli. No unrelated flake input is changed.
+  system = pkgs.stdenv.hostPlatform.system;
+  libjxl = inputs.hyprland.inputs.nixpkgs.legacyPackages.${system}.libjxl.override {
+    brotli = pkgs.brotli;
+  };
+  hyprgraphics = inputs.hyprland.inputs.hyprgraphics.packages.${system}.default.override {
+    inherit libjxl;
+  };
+  fixedHyprland = inputs.hyprland.packages.${system}.hyprland.override {
+    inherit hyprgraphics;
+  };
+in {
 	programs.hyprland = {
 		enable = true;
 		withUWSM = true;  # Proper systemd integration
 # set the flake package
-		package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+		package = fixedHyprland;
 		# Keep the portal source paired with the pinned Hyprland flake, but build
 		# against 26.05 Qt/Brotli 1.2.1 instead of its older nested nixpkgs.
 		portalPackage = pkgs.xdg-desktop-portal-hyprland.overrideAttrs (_: {

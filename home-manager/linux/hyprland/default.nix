@@ -1,6 +1,15 @@
 { pkgs, inputs, ... }:
 let
-  sys = pkgs.stdenv.hostPlatform.system;
+  system = pkgs.stdenv.hostPlatform.system;
+  libjxl = inputs.hyprland.inputs.nixpkgs.legacyPackages.${system}.libjxl.override {
+    brotli = pkgs.brotli;
+  };
+  hyprgraphics = inputs.hyprland.inputs.hyprgraphics.packages.${system}.default.override {
+    inherit libjxl;
+  };
+  fixedHyprland = inputs.hyprland.packages.${system}.hyprland.override {
+    inherit hyprgraphics;
+  };
 in
 
 {
@@ -18,7 +27,7 @@ in
   # Hyprland window manager configuration
   wayland.windowManager.hyprland = {
     enable = true;
-    package = inputs.hyprland.packages.${sys}.hyprland;
+    package = fixedHyprland;
     # Same pinned portal source as Hyprland, linked to the patched host Qt/Brotli.
     portalPackage = pkgs.xdg-desktop-portal-hyprland.overrideAttrs (_: {
       version = "1.4.0+date=2026-07-18_08d99f7";
