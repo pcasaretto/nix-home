@@ -36,6 +36,7 @@
       swaylock # Screen locker
 
       # Applications
+      omp # Oh My Pi, via the additions overlay
       chromium # Web browser (ARM-compatible)
 
       # Additional useful tools

@@ -125,7 +125,8 @@
     # Accessible through 'nix build', 'nix shell', etc
     packages = forAllSystems (
       system:
-        import ./pkgs (nixpkgsFor system).legacyPackages.${system}
+        builtins.removeAttrs (import ./pkgs (nixpkgsFor system).legacyPackages.${system})
+          (if system == "aarch64-linux" then [] else ["omp"])
     );
     # Formatter for your nix files, available through 'nix fmt'
     # Other options beside 'alejandra' include 'nixpkgs-fmt'
