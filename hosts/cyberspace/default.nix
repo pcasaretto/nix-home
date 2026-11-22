@@ -159,7 +159,16 @@
       name = "nix/path/${name}";
       value.source = value.flake;
     })
-    (lib.filterAttrs (_: value: value.flake != null) config.nix.registry);
+    (lib.filterAttrs (_: value: value.flake != null) config.nix.registry)
+    // {
+      "tern/access.toml".text = ''
+        tailscale = true
+
+        [[allow]]
+        method = "tailscale"
+        identity = "pcasaretto@gmail.com"
+      '';
+    };
 
   environment.systemPackages = with pkgs; [
     # Core utilities
