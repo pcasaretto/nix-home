@@ -10,4 +10,5 @@ pkgs: {
   gamecontroller-udev-rules = pkgs.callPackage ./gamecontroller-udev-rules {};
   clawdbot = pkgs.callPackage ./clawdbot {};
   openai-tunnel-client = pkgs.callPackage ./openai-tunnel-client {};
+  cyberspace-budget = pkgs.callPackage ./cyberspace-budget {};
 }

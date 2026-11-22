@@ -1,0 +1,9 @@
+# YNAB import history API contract
+
+Authenticated with the same `Authorization: Bearer <API_TOKEN>` required by other `/api/*` routes. History is auxiliary evidence only: it never enters a financial projection, ledger revision, sync stream, or financial account balance.
+
+`POST /api/import-history` accepts `{sourceHash, kind, account, rows}`. `sourceHash` is the 64-character lowercase SHA-256 hash of the current imported-baseline; requests are rejected unless it matches the sole current `imported-baseline` event in the unified ledger. `kind` is `Register` or `Plan`. Register requires a nonempty account; Plan requires `account: null`. Each row is `{sourceOrdinal, rawColumns, normalized}`. Ordinals are nonnegative safe integers, rawColumns an array preserving source values, normalized an object. Batches contain 1–500 rows and are atomic. Identity is `(sourceHash, kind, sourceOrdinal)`: exact retries are idempotent; any differing account/raw/normalized content at an existing identity rejects the entire batch with 409. Success is 201 `{appended, accepted}`.
+
+`GET /api/import-history` accepts optional `kind`, `account`, `month` (`YYYY-MM` matches normalized `month` or the prefix of normalized `date`), `cursor` (opaque-in-practice numeric rowid, default 0), and `limit` (1–500, default 100). Returns `{rows,total,hasMore,nextCursor}`. Rows include sourceHash, kind, sourceOrdinal, account, rawColumns, normalized, and cursor. `total` counts all filtered rows irrespective of cursor. Continue with `cursor=nextCursor` while `hasMore`.
+
+Storage uses a separate SQLite database at `${BUDGET_DB_PATH}.import-history.sqlite` (e.g. `/var/lib/cyberspace-budget/budget.sqlite.import-history.sqlite`). It is created lazily beside the ledger, uses an immutable primary-key table and update/delete rejection triggers, and must be retained, permissioned, backed up, and restored alongside the ledger. No existing ledger tables or migrations are altered.

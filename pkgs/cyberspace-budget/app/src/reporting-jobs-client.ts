@@ -1,0 +1,11 @@
+export type ReportingJob = { jobId: string; status: 'queued'|'started'|'completed'|'failed'; revision:number };
+export type ReportingJobRecord = { job: ReportingJob; events: {type:string;payload:Record<string, unknown>}[] };
+const auth=(token:string)=>({Authorization:`Bearer ${token}`});
+async function checked(r:Response){if(!r.ok){let message=`Server unavailable (${r.status}).`;try{message=(await r.json()).error??message;}catch{}if(r.status===401)throw Error('Authentication failed. Check the token.');throw Error(message);}}
+export async function createReportingJob(token:string,question:string,ids:{commandId:string;jobId:string}) {
+ const r=await fetch('/api/agent-jobs/reporting',{method:'POST',headers:{...auth(token),'Content-Type':'application/json'},body:JSON.stringify({...ids,question})});
+ if(r.status!==202)await checked(r);return r.json() as Promise<{jobId:string}>;
+}
+export async function listReportingJobs(token:string):Promise<ReportingJob[]> {const r=await fetch('/api/agent-jobs',{headers:auth(token),cache:'no-store'});await checked(r);const body=await r.json();if(!body||!Array.isArray(body.jobs)||body.jobs.some((job:unknown)=>!job||typeof job!=='object'||typeof (job as ReportingJob).jobId!=='string'||!['queued','started','completed','failed'].includes((job as ReportingJob).status)))throw Error('Saved reports response was invalid.');return body.jobs;}
+export async function readReportingJob(token:string,id:string):Promise<ReportingJobRecord>{const r=await fetch(`/api/agent-jobs/${encodeURIComponent(id)}`,{headers:auth(token),cache:'no-store'});await checked(r);return r.json();}
+export async function waitReportingJob(token:string,id:string,options:{intervalMs?:number;signal?:AbortSignal}={}):Promise<ReportingJobRecord>{const interval=options.intervalMs??1200;while(!options.signal?.aborted){const record=await readReportingJob(token,id);if(['completed','failed'].includes(record.job.status))return record;await new Promise<void>((resolve,reject)=>{const signal=options.signal;const finish=()=>{signal?.removeEventListener('abort',abort);resolve();};const abort=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(new DOMException('Aborted','AbortError'));};const timer=setTimeout(finish,interval);signal?.addEventListener('abort',abort,{once:true});});}throw new DOMException('Aborted','AbortError');}

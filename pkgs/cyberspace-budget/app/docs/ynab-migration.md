@@ -1,0 +1,11 @@
+# YNAB migration boundary
+
+The private staging importer (`scripts/ynab-stage.py`) preserves every source CSV column and row in ordinal order, plus validated date/money fields and source provenance. It does not deduplicate rows or translate them into ledger events. The Plan export therefore remains available as source history; it is not yet a period-aware Plan projection in the app.
+
+Current verified account-group evidence is applied separately from historical inference. Current Cash and Credit groups are on-budget; Tracking is not budget funding. The separate closure confirmation marks the other accounts closed. For those closed accounts, subtype and historical on-budget status remain unknown and are deliberately left NULL. Their archived source rows must not be summed into current spendable cash. Those historical classifications are not required to represent the account's confirmed current closed status if the old rows remain provenance-only.
+
+This is not a completed app migration. The unified ledger currently has no migration-boundary event that can seed verified current bank/card/tracking balances and Plan availability while retaining archive provenance in the same Activity/reporting contract. Translating raw register rows directly is not faithful: the source includes split-marked and transfer-marked records, and YNAB's full correction/refund/cleared semantics are not represented by a lossless importer. Conversely, importing only balances would silently discard Activity history. Neither path is enabled here.
+
+The staging readiness command consequently always reports `final_import_allowed: false` until both of these are true: (1) current boundary balances and Plan values have been extracted and independently reconciled; (2) the archive is integrated/queryable through the app's actual Activity and reporting surfaces, with native post-boundary events continuing from the same authoritative ledger. It reports closed-account historical classifications separately and does not make another Closed screenshot a prerequisite.
+
+No live database writes, app cutover, backup, or activation were performed. Private exports, names, transaction details, and balances are not stored in this repository or tests.

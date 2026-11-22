@@ -1,0 +1,9 @@
+Append-only browser offline store (v1)
+
+src/offline-store.ts is a browser-only IndexedDB module. It creates four v1 stores: immutable server events keyed by [stream, revision], pending operation snapshots keyed by operationId, terminal receipts keyed by operationId, and checkpoints keyed by caller-supplied unique id. Application code writes only with add(); records are never overwritten or deleted. Exact duplicate retries are idempotent; conflicting reuse is rejected. An operation remains stored after acknowledgment; pending() excludes it only when its terminal receipt exists. applyServerEvent() writes event and checkpoint in one IndexedDB transaction so either both commit or neither does.
+
+The caller must persist the complete, immutable operation payload snapshot before presenting a “Saved locally” claim. Never include authentication tokens, passwords, or other auth secrets in payloads. This module makes no server requests and does not yet integrate with UI or synchronization.
+
+Schema is initial version 1 only. Do not add destructive upgrades, compaction, or deletion. IndexedDB quota/security/open/transaction errors propagate to callers; do not claim local save if enqueue fails. Browser/OS storage eviction and user-cleared site data remain outside application control, so local persistence is best-effort, not guaranteed durable storage. Tests use fake-indexeddb to exercise the actual IndexedDB API deterministically; this is simulated browser storage and does not prove browser-specific quota behavior.
+
+Next integration: define reviewed serializable operation payload schemas, enqueue before UI confirmation, then implement authenticated sync that appends receipts and applies authoritative event pages/checkpoints atomically. Add real-browser persistence/quota testing before promising behavior across browsers. No service worker or Cache API is included.

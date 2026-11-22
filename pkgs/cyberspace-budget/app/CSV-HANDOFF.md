@@ -1,0 +1,9 @@
+# CSV ingestion handoff
+
+Status: server-side card CSV preview/apply API is available; no UI.
+
+Authenticated POST `/api/unified/import/csv/preview` and `/api/unified/import/csv/apply` accept JSON `{csv, sourceFilename, mapping, account, category?, expectedRevision, operationId?, preview?}`. Mapping explicitly names date, description, amount and optional reference columns and requires `dateFormat: "YYYY-MM-DD"` plus `sign: "positive-expense" | "negative-expense"`. CSV is capped by the parser at 1,000,000 UTF-8 bytes and 2,000 data rows; HTTP body defaults to 2 MiB. Preview returns per-row evidence/candidate/issues, source hash/revision and `label: "not-reconciled"`. Apply requires the exact preview and revision, reparses the submitted CSV, validates the entire unified batch, and appends card-purchase events atomically with immutable receipt evidence. Exact operation retries survive restart. A previously applied source+mapping+account+category returns HTTP 409 for a different operation. Identical purchases on different CSV lines remain separate events.
+
+Card account identities remain ad hoc in the ledger: import allows a non-empty caller-selected account as a first-use account; there is no authoritative account registry to validate against. `sourceFilename` is retained as an untrusted descriptive label and is not used for paths. The source SHA-256 is over exact submitted CSV text. Row event identities use source hash plus physical data-row ordinal, not the optional reference, so repeated references and identical purchases are distinct.
+
+Parser requires ISO dates and unsigned dot-decimal positive expense amounts with at most two fractional digits. Invalid rows are shown in preview but prevent any apply/write. No cash import, refunds, negative amounts, reconciliation, currency conversion, or model/OCR features. No UI is included.

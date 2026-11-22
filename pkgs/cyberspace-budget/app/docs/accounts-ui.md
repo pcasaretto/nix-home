@@ -1,0 +1,11 @@
+# Accounts UI
+
+The Accounts tab uses the authenticated `/api/accounts` registry and the existing unified event stream/projection. It does not create a second ledger. New checking, savings, cash, and card accounts receive stable generated IDs; creation submits the name, type, explicit opening date, and an exact integer minor-unit opening amount in one operation. Amounts display with two decimals and no currency symbol because no currency is configured. A card may only be created with zero opening balance; nonzero card opening is explicitly unsupported.
+
+Legacy accounts can be registered by entering their existing stable ID and name. Registration emits metadata only and the form sends no opening fields, so it does not invent money. Account names can be changed; account types are immutable. Close is available only at zero working balance and server validation remains authoritative.
+
+Every mutation uses the global account/event revision from the registry response and one operation ID. HTTP 409 is reported as a conflict; the UI does not silently retry or claim success. Offline/local-cache mode disables account metadata operations with an explicit online-only boundary. The bearer token stays in the parent session memory; the accounts client does not persist it.
+
+The named register shows opening entries, income, cash spending, both signed sides of cash transfers, card purchases/refunds, card payments from the card and source-bank perspectives, and append-only purchase corrections/void reversals. Rows are derived from existing unified events and account balances come from the shared projection. Category allocations and reserve-only events are omitted. Current balance is labeled a working balance, not a cleared balance. Bank statement reconciliation is not presented as available through this accounts view; reconciliation UI remains limited to the existing card API until bank reconciliation endpoints are wired.
+
+The existing manual Transactions form remains available for legacy workflows. Account-aware selectors and an atomic linked cash-transfer entry are not implemented here because the append contract supplied for this slice does not expose a dedicated transfer endpoint/form; do not represent a transfer as two income/expense events.

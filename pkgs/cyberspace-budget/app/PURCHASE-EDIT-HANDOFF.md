@@ -1,0 +1,9 @@
+Purchase amount correction UI handoff
+
+The Transactions view now exposes online-only “Edit amount” for unpaid cash-spend and card-purchase records. It presents the original amount, editable current amount, explicit correction effective date, and explains that replay applies the correction at the original purchase position without mutating source history. It posts an append-only purchase-correct event with targetId and integer minor-unit amount, plus operationId and expectedRevision.
+
+The UI disables paid card purchases (refund/credit semantics unsupported), voided purchases, and purchases already acted on (the engine rejects multiple actions, including repeat correction and categorize-plus-correction). Backend projection remains authoritative. HTTP 409 refreshes and requires review; ambiguous network results retain the exact request for explicit retry or allow clearing and refresh. Offline editing is not enabled.
+
+Current verification: with Node 22 and Poppler available, `npm test` passes all 196 tests (30 files); `npm run check` passes with 0 Svelte errors/warnings; `npm run build` passes Vite/PWA verification and API TypeScript compilation; `nix build .#cyberspace-budget` succeeds. The register shows corrected cash/card amounts from immutable purchase-correct events while retaining original source amount and an Edited status. Paid, voided, categorized, and already-corrected rows show action-specific reasons and remain disabled. UI regressions check the actual purchase row and disabled action label. Stale revisions, exact append-only payload, invalid amounts, and no false success remain covered.
+
+Existing engine restrictions remain in src/unified-ledger.ts: one purchase action per target; paid-card correction unsupported. No accounting-engine changes were made for this UI milestone.

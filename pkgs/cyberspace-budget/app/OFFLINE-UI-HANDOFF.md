@@ -1,0 +1,11 @@
+# Offline unified register UI
+
+The unified workspace now has an explicit local-workspace flow. “Authenticate and bootstrap” uses the existing authenticated `/api/unified/sync` transport, pins the server database identity using the append-only offline store, then enables the local register. “Open cached data” is deliberately separate and displays a device-trust warning; it does not authenticate or permit sync. The bearer token exists only in component memory and is required for the manual “Sync now” action.
+
+Manual purchases and allocations submitted while local mode is active are projected with the browser-safe `projectUnified` engine and are only reported as saved after the full immutable append request has been accepted by IndexedDB. Confirmed cached unified events plus the pending event form the displayed projection. Save failure (including quota/transaction failure) is an error, not success. This version allows exactly one outstanding operation because it cannot safely rebase dependent requests; another save is refused until sync/resolution.
+
+Sync is foreground/manual. Web Locks are used when available; otherwise an in-memory same-tab guard applies and users must use one tab per workspace. 401 and network errors leave the operation pending. A 409 blocks coordinator retries for that tab and is not automatically resent/rebased; review/conflict resolution is not implemented. Database identity mismatch fails closed. No background sync, service worker, or PWA/offline initial-load claim is made: the application must already be loaded, and browser/site storage can be evicted or cleared. Cached financial information is exposed to anyone with access to the browser profile, and a locally opened cache cannot prove the current server identity until authenticated bootstrap/sync succeeds.
+
+CSV import, budget proposal/apply, reconciliation, and reports are online-only capabilities; they must not be treated as available from the local projection. Legacy card history remains isolated and is not part of the unified offline cache. The experimental API/shared bearer token is not production multi-user authentication. Fake IndexedDB tests exercise store semantics, not real-browser quota/eviction guarantees.
+
+Run `npm test`, `npm run check`, and `npm run build` from this directory for verification.

@@ -1,0 +1,7 @@
+# Vision ingestion handoff
+
+Capabilities: authenticated POST /api/unified/import/image/preview accepts JSON containing filename, mediaType (image/png or image/jpeg), and base64 data. PNG/JPEG magic bytes are checked; decoded image limit is 2 MiB; JSON body cap is 3 MiB. Upload bytes stay in request memory, with SHA-256 attached to an ephemeral preview; no file is persisted and no provenance is claimed beyond those submitted bytes. External processing occurs only when BUDGET_VISION_ENABLED=true and BUDGET_VISION_ENDPOINT, BUDGET_VISION_MODEL, and BUDGET_VISION_API_KEY are configured. HTTP is permitted only to loopback provider endpoints; other endpoints require HTTPS and redirects are rejected.
+
+The provider receives the original image as direct multimodal image content (no OCR, preprocessing, shell, URL fetch, or imaging dependency). Output is candidate-only. Runtime validation parses ISO dates and decimal strings into safe integer minor units. Positive amounts with explicit three-letter currency can become amountMinor; refunds/negative values, malformed or unsupported evidence, and incomplete fields remain unresolved or questioned. No model arithmetic is used. Preview is not bank-reconciled and cannot write, clear, reconcile, or balance ledger accounts. No credentials/provider discovery is performed by the application.
+
+PDF ingestion is explicitly deferred. No actual model image-quality evaluation was run; simulated provider tests verify transport and validation only. Retention label is ephemeral-request-only.

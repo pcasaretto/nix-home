@@ -1,0 +1,11 @@
+# Foundation handoff
+
+This is a bounded, in-memory domain prototype, not an accepted or production-ready budget engine. Only files under `pkgs/cyberspace-budget/app/` were touched. No Nix configuration, activation, sudo, commits, or outside-repository changes were made intentionally.
+
+Implemented: discriminated event variants for assignments, card purchases, and card payments; validated date/amount/identifier basics; private append-only event storage with copied/frozen reads; duplicate event/operation checks; append-order replay; explicit optional as-of-month filtering; category assignment consumption once per effective month; integer overflow checks; purchase liabilities, payment reserve, payment gap, and bank movement projections.
+
+Explicit limitations: no corrections, voids, categorization events, or other unsupported event variants are accepted; no bank-account identity on purchases/opening balances, so bank balances are not yet fully modeled; card payments currently represent account cash outflow but payment gap semantics need golden examples. Assignments are month-and-category scoped and only fund purchases in that month; rollover, cross-month carry, future allocation effects, transfers, split transactions, refunds, cash spending, pending/cleared state, currency precision, and historical correction replay are deferred. `project(events, asOfMonth)` is a bounded effective-month projection, not full as-known-at-time querying. Do not infer complete YNAB-style semantics.
+
+Regression work began test-first: the two new regressions failed against the prior implementation (assignments were reused across purchases; recorded-time sorting let a future assignment fund an earlier purchase). The resulting rewrite is incomplete; the existing suite exposed incompatible old expectations, and final green verification was not completed. Do not accept this foundation yet.
+
+Dependency audit before bump reported 3 findings (2 critical, 1 moderate). Vitest was updated to 3.2.7, but subsequent `npm ci`/audit still reports 3 findings (2 critical, 1 moderate), now requiring a major Vitest 5.1.0 per npm's fixAvailable. No force upgrade was performed. Latest observed test run: 3 passed, 3 failed. Latest observed `npm run check` had passed before the rewrite; it must be rerun. No complete final acceptance verification is claimed.

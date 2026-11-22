@@ -1,0 +1,7 @@
+# PDF ingestion status
+
+Native-text PDF preview uses Poppler `pdftotext`, then (only when the existing reporting provider is explicitly configured) sends extracted text as untrusted data to the opt-in model adapter. The response contains validated transaction candidates, unresolved-field issues, questions, the original SHA-256, and exact excerpts only when the model excerpt matches extracted text. It never claims PDF page references.
+
+The extractor accepts PDFs up to 5 MiB, caps native text output at 512 KiB, limits execution to 5 seconds and documents to 20 text pages, and uses a private temporary directory that is removed after each request. The packaged API launcher sets `BUDGET_PDFTOTEXT` to the package-pinned Poppler executable. No OCR is performed. Scanned/image-only PDFs are rejected with a clear native-text-only/no-OCR message. If interpretation is disabled or incomplete, the API returns the extracted text and SHA-256 with an explicit extraction-only/not-configured status and makes no provider request.
+
+The Transactions UI supports selecting a PDF, displaying the extraction status/native text, candidates, questions, and excerpts. The provider output remains a preview; no transaction is applied, no ledger event is written, and no balance is reconciled. Provider interpretation is tested with a simulated local adapter, never real credentials or financial data. Real Poppler integration requires Poppler installed (provided in the Nix package). Direct-vision PDF support, OCR, precise per-page references, and import/apply remain unsupported.
