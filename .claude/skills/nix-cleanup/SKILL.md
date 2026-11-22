@@ -1,89 +1,60 @@
 ---
 name: nix-cleanup
-description: CI workflow checks and code cleanup tools
+description: Scoped Nix configuration checks and safe cleanup guidance
 ---
 
-# NixOS CI and Code Cleanup
+# Nix checks and cleanup
 
-This skill provides context about the CI workflow and code cleanup tools used in this repository.
+Use the current `flake.nix` outputs and repository paths as the source of
+truth. The configured hosts are `nixosConfigurations.cyberspace` and
+`darwinConfigurations.littlelover`; standalone Home Manager is
+`homeConfigurations."pcasaretto@littlelover"`. Preserve Darwin support. Do
+not refer to obsolete hosts or assume a CI workflow exists: this repository
+has no `.github/workflows/ci.yml`.
 
-## CI Workflow
+## Evaluation, build, activation
 
-The CI is defined in @.github/workflows/ci.yml and runs three main checks:
-
-1. **Flake Check** (`nix flake check --no-build`)
-   - Validates flake syntax and structure
-   - Checks all NixOS configurations
-   - Ensures all outputs are buildable
-   - Does NOT build derivations (fast check)
-
-2. **Statix** (`nix run nixpkgs#statix -- check .`)
-   - Lints Nix code for common issues and anti-patterns
-   - Suggests best practices and improvements
-   - Can auto-fix issues with `statix fix`
-
-3. **Deadnix** (`nix run nixpkgs#deadnix -- .`)
-   - Detects unused code and bindings
-   - Finds dead `let` bindings, function arguments, etc.
-   - Can auto-fix with `deadnix -e`
-
-## Running Checks Locally
-
-Always run these before committing:
+From the repository root, evaluate the NixOS system derivation without
+building:
 
 ```bash
-# Quick check (no builds)
-nix flake check --no-build
-
-# Lint for anti-patterns
-nix run nixpkgs#statix -- check .
-
-# Find dead code
-nix run nixpkgs#deadnix -- .
+nix eval --raw .#nixosConfigurations.cyberspace.config.system.build.toplevel.drvPath
 ```
 
-## Auto-fixing Issues
+To prove the system derivation builds without creating a `result` symlink:
 
 ```bash
-# Fix statix issues
-nix run nixpkgs#statix -- fix .
-
-# Remove dead code
-nix run nixpkgs#deadnix -- -e .
+nix build --no-link .#nixosConfigurations.cyberspace.config.system.build.toplevel
 ```
 
-## Common Issues
+`nix flake check --no-build` is an evaluation/check pass with derivation
+builds skipped. It is not a build proof, and evaluating a derivation path is
+not a build. None of these commands activates the system.
 
-### Unused Let Bindings
-```nix
-# Bad - 'foo' is never used
-let
-  foo = "unused";
-  bar = "used";
-in bar
+Activation requires explicit human approval after reviewing the worktree and
+proposed changes. Keep it separate from verification; only an approved
+operator may run `sudo nixos-rebuild switch --flake .#cyberspace`. For Darwin,
+the current target is `sudo darwin-rebuild switch --flake .#littlelover`.
 
-# Good - removed unused binding
-let
-  bar = "used";
-in bar
-```
+## Scoped checks and formatting
 
-### Unused Function Parameters
-```nix
-# Bad - 'pkgs' is never used
-{ pkgs, lib, ... }: {
-  imports = [ ];
-}
+Choose checks that exercise the edited surface. For NixOS configuration
+assertions and generated policy/script checks, inspect the relevant script in
+`hosts/cyberspace/tests/`; for example, `bash
+hosts/cyberspace/tests/nomad.sh` runs its selected evaluations and syntax
+checks without activation. Review integration scripts before running them:
+some may need a live host or create/remove test resources.
 
-# Good - removed from signature
-{ lib, ... }: {
-  imports = [ ];
-}
-```
+The flake formatter is Alejandra, configured as `nix fmt`. Format only
+changed Nix paths, e.g. `nix fmt -- hosts/cyberspace/default.nix`. Do not use
+whole-tree formatting or auto-fix commands for a scoped change. Do not claim
+Statix, Deadnix, or CI checks are required or guaranteed unless a current
+repository workflow explicitly establishes that.
 
-## Best Practices
+## Cleanup principles
 
-1. Always run `/nix-check` slash command after making changes
-2. Use `statix` and `deadnix` to keep code clean
-3. CI runs on every push and PR
-4. All checks must pass before merging
+- Remove unused bindings and obsolete references only when they are within
+  the requested scope.
+- Prefer the narrowest validation that covers a change; broader flake checks
+  do not replace a build when buildability is the question.
+- Never activate a host as a verification step.

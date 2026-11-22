@@ -16,7 +16,8 @@ to a functional configuration using Nix. It's still a work in progress.
 
 ### NixOS
 
-TODO
+See [AGENTS.md](AGENTS.md#safe-nixos-evaluation-and-build) for the current NixOS
+host entry point and non-activating evaluation/build workflow.
 
 ## Consuming this flake from another flake
 

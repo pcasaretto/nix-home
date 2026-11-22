@@ -1,57 +1,81 @@
-# CLAUDE.md
+# Nix home
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This repository is a Nix flake for NixOS, nix-darwin, and Home Manager.
 
-## Commands
+## Flake entry points
+
+- `nixosConfigurations.cyberspace` — the NixOS host, assembled from
+  `hosts/common/core`, `hosts/common/linux`, and `hosts/cyberspace`.
+- `darwinConfigurations.littlelover` — the nix-darwin host.
+- `homeConfigurations."pcasaretto@littlelover"` — standalone Home Manager.
+- `hosts/common/` contains shared core, Linux, and Darwin modules.
+- `home-manager/modules/` contains common, Darwin, and profile modules;
+  `home-manager/users/` contains user configurations.
+- `modules/nixos/`, `overlays/`, and `pkgs/` contain reusable NixOS modules,
+  overlays, and packages. The `omp` package is exposed only for
+  `aarch64-linux`.
+
+Use the current flake outputs as the source of truth for host names and paths;
+do not assume old hosts such as `heatseeker` or `overdose` still exist.
+Preserve Darwin support when changing shared configuration.
+
+## Safe NixOS evaluation and build
+
+Run commands from the repository root. The following target the current
+`cyberspace` host and do not activate it:
 
 ```bash
-# Apply configuration (macOS)
-darwin-rebuild switch --flake .
+# Evaluate the system derivation path; this does not build it.
+nix eval --raw .#nixosConfigurations.cyberspace.config.system.build.toplevel.drvPath
 
-# Format nix files
-nix fmt
-
-# Update flake inputs
-nix flake update
-
-# Update a specific input
-nix flake lock --update-input <input-name>
-
-# Check flake for errors
-nix flake check
+# Build the system closure without creating a ./result symlink.
+nix build --no-link .#nixosConfigurations.cyberspace.config.system.build.toplevel
 ```
 
-## Architecture
+Evaluation is not build proof. `nix flake check --no-build` evaluates flake
+checks without building their derivations; it does not prove the system
+derivation builds. Neither evaluation nor a build activates the host.
 
-This is a Nix flake-based configuration for managing macOS systems using nix-darwin and home-manager.
+Activation is a separate, human-approved operation. Only after reviewing the
+worktree and the proposed system changes, the operator may choose to run:
 
-### Directory Structure
+```bash
+sudo nixos-rebuild switch --flake .#cyberspace
+```
 
-- `flake.nix` - Entry point defining inputs (nixpkgs, home-manager, nix-darwin) and host configurations
-- `hosts/` - Per-machine configurations
-  - `hosts/<hostname>/default.nix` - System-level config (nix-darwin)
-  - `hosts/<hostname>/home-manager/` - User-level config for that host
-  - `hosts/common/` - Shared configuration modules (core, darwin-specific)
-- `home-manager/common/` - Shared home-manager modules (programs like git, tmux, zsh, doom emacs)
-- `home-manager/darwin/` - macOS-specific home-manager modules
-- `overlays/` - Package modifications and additions (unstable packages via `pkgs.unstable`)
-- `pkgs/` - Custom package definitions
-- `modules/` - Reusable NixOS and home-manager modules
+Never activate a host as part of routine verification or without that review
+and approval. Darwin activation is likewise separate:
+`sudo darwin-rebuild switch --flake .#littlelover`.
 
-### Current Hosts
+## Scoped checks and formatting
 
-- `heatseeker` - Work machine (user: paulo.casaretto)
-- `littlelover` - Personal machine (user: pcasaretto)
-- `overdose` - Additional machine
+Use the narrowest check for the changed configuration. The NixOS host has
+assertion/policy checks under `hosts/cyberspace/tests/`; for example, from the
+repository root:
 
-### Adding a New Host
+```bash
+bash hosts/cyberspace/tests/nomad.sh
+```
 
-1. Create `hosts/<hostname>/default.nix` with system config
-2. Create `hosts/<hostname>/home-manager/default.nix` with user config
-3. Add the host to `darwinConfigurations` in `flake.nix`
+That script evaluates selected configuration values and checks generated
+script syntax; it does not build or activate the host. Other test scripts may
+perform live integration work or create/remove test resources: inspect their
+contents and prerequisites before running them. `nix flake check --no-build`
+is a broader flake check, not a substitute for a build.
 
-### Package Access Patterns
+The flake formatter is Alejandra (`nix fmt`). Format only the Nix files you
+changed, for example:
 
-- Stable packages: `pkgs.<package>`
-- Unstable packages: `pkgs.unstable.<package>` (via overlay)
-- Custom packages: defined in `pkgs/` and accessed via `additions` overlay
+```bash
+nix fmt -- hosts/cyberspace/default.nix
+```
+
+Do not run auto-fixers or formatters over the whole tree for a scoped change.
+Do not claim CI guarantees unless a current workflow defines them; this
+repository has no `.github/workflows/ci.yml`.
+
+## OMP
+
+Run OMP from the repository root so it discovers this repository's
+`.claude/skills/` and related project guidance. Do not rely on discovery from a
+subdirectory.
