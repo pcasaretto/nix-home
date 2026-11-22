@@ -58,6 +58,8 @@
     ./ha-mcp.nix
     ./hermes-agent.nix
     ./nomad.nix
+    ./budget.nix
+    ./budget-deployment.nix
     # No longer needed - Caddy handles TLS certs automatically:
     # ./tailscale-certs.nix
   ];

@@ -93,6 +93,11 @@
             default = 28981;
             description = "Paperless-ngx document management web interface port";
           };
+          budget = lib.mkOption {
+            type = lib.types.port;
+            default = 3187;
+            description = "Cyberspace Budget API (loopback only)";
+          };
         };
 
         # Core Monitoring Services (9000-9099)

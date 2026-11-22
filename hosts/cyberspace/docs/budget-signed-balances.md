@@ -1,0 +1,11 @@
+# Signed Budget balances — November 19, 2026
+
+A valid funding adjustment appends its signed amount even if the category goes negative or the budget becomes overassigned. Budget shows negative amounts on the category, and shows a signed funding shortfall instead of counting negative envelopes or reserves as money available to assign. The signed conservation total remains unchanged in the projection API. Cash spending and transfers can record overdrafts; supported bank accounts can open with a negative balance. Card payments record bank outflow and card liability/credit exactly; funding insufficiency is not a payment gate. Exact preview approval is still required for a suggested allocation. Identity, precision, account type, revision, and exact-retry protections remain in force.
+
+- Frozen release: `/var/lib/hermes/.local/state/budget-deployments/20261119-signed-budget/`; 19 budget-app files, no outside changes or database migration.
+- Active closure: `/nix/store/nczv6asfwwdjiy5bl6slqn7285siw757-nixos-system-cyberspace-26.05.20261031.e3fb79c`.
+- Active package: `/nix/store/ldsj98pwf9g6n8xz2sxn6cppkis1dwqm-cyberspace-budget-0.1.0`.
+- Prior closure: `/nix/store/acg7fz3aw6mkb5n5qg84wi6a0clirh9k-nixos-system-cyberspace-26.05.20261031.e3fb79c`. Do not roll back to that projector after an event it would reject enters the ledger; use a forward fix that can replay signed movements.
+- Local and Nix package: 359 tests in 65 files; Svelte check clean. Frozen flake check, synthetic real Caddy/SQLite browser saves and reload, five-width Chromium matrix, and old-to-new PWA upgrade passed. The PWA upgrade probe did not include pending offline operations.
+- Dry activation limited to the Budget service restart and Caddy reload. The live profile, service package, health, direct API auth, and HTTPS index/manifest/worker match the candidate. Live Chromium mobile/desktop and Linux WebKit mobile opened and cancelled the editor with all writes blocked. This is not physical iPhone acceptance.
+- Read-only pre/post activation replay matched the existing live projection. The previously rejected adjustment and a return below zero were accepted in memory without changing bank or spend totals. No live financial action was submitted or retried.

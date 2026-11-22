@@ -19,5 +19,6 @@
     ./paperless.nix
     ./guitar-tuner.nix
     ./razer-control.nix
+    ./budget.nix
   ];
 }
