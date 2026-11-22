@@ -32,6 +32,24 @@
     };
     Service = {
       ExecStartPre = [
+        # Tern re-execs itself to start the session daemon, so /proc/self/exe
+        # must be Tern, not ld.so. Repatch only when the installed ELF needs it.
+        (pkgs.writeShellScript "prepare-tern-tailnet" ''
+          set -eu
+          bin="$HOME/.local/libexec/tern-tailnet"
+          elf=${pkgs.patchelf}/bin/patchelf
+          loader=${pkgs.stdenv.cc.bintools.dynamicLinker}
+          libs=${pkgs.stdenv.cc.cc.lib}/lib
+          if [ "$("$elf" --print-interpreter "$bin")" = "$loader" ] &&
+             [ "$("$elf" --print-rpath "$bin")" = "$libs" ]; then
+            exit 0
+          fi
+          tmp=$(${pkgs.coreutils}/bin/mktemp "$bin.XXXXXX")
+          trap '${pkgs.coreutils}/bin/rm -f "$tmp"' EXIT
+          ${pkgs.coreutils}/bin/cp --preserve=mode "$bin" "$tmp"
+          "$elf" --set-interpreter "$loader" --set-rpath "$libs" "$tmp"
+          ${pkgs.coreutils}/bin/mv -T "$tmp" "$bin"
+        '')
         "/bin/sh -ec '{ cat /etc/ssh/authorized_keys.d/pcasaretto; echo; cat %h/.local/state/tern-tailnet/tern-client.pub; } > %h/.local/state/tern-tailnet/authorized_keys'"
       ];
       ExecStart = "%h/.local/libexec/tern-tailnet remote serve --user --listen 100.80.157.34:8376 --state-dir %h/.local/state/tern-tailnet --authorized-keys %h/.local/state/tern-tailnet/authorized_keys --relay none --access /etc/tern/access.toml";
