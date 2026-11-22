@@ -39,7 +39,8 @@
       RestartSec = 10;
       UMask = "0077";
     };
-    Install.WantedBy = ["default.target"];
+    # This unit already has a user-owned default.target.wants symlink. Keep it
+    # enabled rather than having Home Manager collide with that existing link.
   };
 
   # Retire the old manually-installed drop-in; its old ExecStart omitted
