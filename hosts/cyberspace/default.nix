@@ -136,6 +136,7 @@
   };
 
   home-manager = {
+    backupFileExtension = "hm-backup";
     extraSpecialArgs = {
       inherit inputs outputs;
     };
@@ -167,6 +168,7 @@
         [[allow]]
         method = "tailscale"
         identity = "pcasaretto@gmail.com"
+        users = ["pcasaretto"]
       '';
     };
 

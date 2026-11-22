@@ -23,6 +23,31 @@
     };
   };
 
+  # Keep the Tern tailnet server declarative and pass it the Nix-managed access
+  # policy. The downloaded closed-beta binary remains installed by Tern.
+  systemd.user.services.tern-tailnet = {
+    Unit = {
+      Description = "Tern remote terminal on the Cyberspace tailnet";
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      ExecStartPre = [
+        "/bin/sh -ec '{ cat /etc/ssh/authorized_keys.d/pcasaretto; echo; cat %h/.local/state/tern-tailnet/tern-client.pub; } > %h/.local/state/tern-tailnet/authorized_keys'"
+      ];
+      ExecStart = "%h/.local/libexec/tern-tailnet remote serve --user --listen 100.80.157.34:8376 --state-dir %h/.local/state/tern-tailnet --authorized-keys %h/.local/state/tern-tailnet/authorized_keys --relay none --access /etc/tern/access.toml";
+      Restart = "on-failure";
+      RestartSec = 10;
+      UMask = "0077";
+    };
+    Install.WantedBy = ["default.target"];
+  };
+
+  # Retire the old manually-installed drop-in; its old ExecStart omitted
+  # --access and would otherwise override the Nix-managed unit.
+  home.file.".config/systemd/user/tern-tailnet.service.d/client-key.conf".text = ''
+    # Managed by Home Manager; ExecStartPre is in the unit.
+  '';
+
   home = {
     stateVersion = "23.05";
     sessionVariables = {};
