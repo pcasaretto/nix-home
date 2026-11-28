@@ -28,6 +28,12 @@
             description = "Bazarr subtitle management service port";
           };
 
+          sublarr = lib.mkOption {
+            type = lib.types.port;
+            default = 5765;
+            description = "Sublarr subtitle management service port";
+          };
+
           radarr = lib.mkOption {
             type = lib.types.int;
             default = 7878;
