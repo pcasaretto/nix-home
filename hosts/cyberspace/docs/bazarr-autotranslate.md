@@ -5,7 +5,21 @@ provider has English but no `pt-BR` subtitle, and the episode only carries
 English *embedded* tracks, Bazarr reports the Portuguese subtitle as missing
 forever. It has no "translate from English" fallback in language profiles.
 
-`bazarr-autotranslate` is a companion systemd timer that fills that gap:
+Bazarr has no general plugin API. Its extension points are subtitle providers,
+Sonarr/Radarr webhooks, and the post-processing command. None of them exposes a
+"search finished with nothing, now translate" hook, so this job stays outside
+Bazarr.
+
+`bazarr-autotranslate` has two triggers:
+
+- **Import event:** Sonarr and Radarr run
+  `bazarr-autotranslate-import.sh` as a Custom Script connection. It appends the
+  imported media path to a local spool; a systemd `.path` unit starts the queue
+  worker immediately. This is the low-latency path for new media.
+- **Hourly backlog scan:** the timer scans the media tree newest-first and fills
+  anything the import event missed, including files that predate this job.
+
+The companion job then:
 
 1. Scan `/mnt/external/media` newest-first for videos without a non-empty
    `pt-BR` sidecar (`.pt-BR`, `.pob`, or `.pb`, including `.hi` variants).
@@ -23,21 +37,25 @@ Bazarr's API and does not need Bazarr credentials.
 ## Operations
 
 ```bash
-# Dry run over the whole library (prints planned work only).
-systemctl start bazarr-autotranslate.service --no-block   # normal, capped at 2 items
-sudo systemctl status bazarr-autotranslate.service
+# Backlog scan now (capped at 2 items).
+systemctl start bazarr-autotranslate.service
+systemctl status bazarr-autotranslate.service
 journalctl -u bazarr-autotranslate.service -n 50
 
-# Translate one file now (run from the repository root as pcasaretto).
-python3 hosts/cyberspace/caddy/services/bazarr-autotranslate.py \
-  --only "/mnt/external/media/tv/Show/Season 1/Episode.mkv" \
-  --max-items 1 --dry-run
+# Event worker (started by the media spool path unit).
+systemctl status bazarr-autotranslate-queue.service
+systemctl status bazarr-autotranslate-queue.path
+journalctl -u bazarr-autotranslate-queue.service -n 50
 ```
 
-`BAZARR_AUTOTRANSLATE_MAX_ITEMS` (default `2`) caps work per run so a backlog is
-filled gradually. Set it to `0` for an unbounded manual run. The unit runs as
-`pcasaretto` because the `omp` profile lives in that home directory; it has the
-`media` and `external` groups for the existing media tree.
+The Sonarr/Radarr setup units register the Custom Script connection once:
+
+```bash
+journalctl -u sonarr-setup -u radarr-setup | grep -i autotranslate
+```
+
+`BAZARR_AUTOTRANSLATE_MAX_ITEMS` (default `2`) caps backlog work per run.
+Import events are translated individually and are not subject to that cap.
 
 ## Concurrency with Bazarr
 

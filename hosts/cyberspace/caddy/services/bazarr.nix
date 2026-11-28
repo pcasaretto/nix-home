@@ -6,6 +6,17 @@
   inherit (config.services.cyberspace) domain ports;
   python = pkgs.python3.withPackages (ps: [ps.pyyaml]);
   ffmpeg = pkgs.ffmpeg-headless;
+  autotranslateEnv = {
+    HOME = "/home/pcasaretto";
+    BAZARR_MEDIA_ROOT = "/mnt/external/media";
+    BAZARR_AUTOTRANSLATE_TARGET = "pt-BR";
+    BAZARR_AUTOTRANSLATE_SOURCE = "en";
+    BAZARR_AUTOTRANSLATE_MODEL = "fireworks/deepseek-v4.1-flash-1017";
+    BAZARR_AUTOTRANSLATE_MAX_ITEMS = "2";
+    BAZARR_AUTOTRANSLATE_TIMEOUT = "180";
+    BAZARR_FFPROBE = "${ffmpeg}/bin/ffprobe";
+    BAZARR_FFMPEG = "${ffmpeg}/bin/ffmpeg";
+  };
 in {
   services.bazarr = {
     enable = true;
@@ -97,17 +108,7 @@ in {
     requires = ["mnt-external.mount" "nas-storage-init.service"];
     after = ["mnt-external.mount" "nas-storage-init.service" "bazarr.service"];
     path = [pkgs.omp ffmpeg pkgs.coreutils];
-    environment = {
-      HOME = "/home/pcasaretto";
-      BAZARR_MEDIA_ROOT = "/mnt/external/media";
-      BAZARR_AUTOTRANSLATE_TARGET = "pt-BR";
-      BAZARR_AUTOTRANSLATE_SOURCE = "en";
-      BAZARR_AUTOTRANSLATE_MODEL = "fireworks/deepseek-v4.1-flash-1017";
-      BAZARR_AUTOTRANSLATE_MAX_ITEMS = "2";
-      BAZARR_AUTOTRANSLATE_TIMEOUT = "180";
-      BAZARR_FFPROBE = "${ffmpeg}/bin/ffprobe";
-      BAZARR_FFMPEG = "${ffmpeg}/bin/ffmpeg";
-    };
+    environment = autotranslateEnv;
     serviceConfig = {
       Type = "oneshot";
       User = "pcasaretto";
@@ -129,6 +130,60 @@ in {
       OnCalendar = "hourly";
       RandomizedDelaySec = "10m";
       Persistent = true;
+    };
+  };
+
+  # Sonarr/Radarr call the Custom Script hook on import. It drops the media
+  # path in a local spool; this path unit reacts immediately, so a new episode
+  # does not wait for the hourly backlog scan.
+  systemd.tmpfiles.rules = [
+    "d /var/lib/bazarr-autotranslate 0755 pcasaretto media -"
+    "d /var/lib/bazarr-autotranslate/queue 2775 pcasaretto media -"
+  ];
+
+  systemd.services.bazarr-autotranslate-queue = {
+    description = "Translate newly imported media for Bazarr";
+    requires = ["mnt-external.mount" "nas-storage-init.service"];
+    after = ["mnt-external.mount" "nas-storage-init.service" "bazarr.service"];
+    path = [pkgs.omp ffmpeg pkgs.coreutils pkgs.findutils];
+    environment = autotranslateEnv;
+    serviceConfig = {
+      Type = "oneshot";
+      User = "pcasaretto";
+      Group = "users";
+      SupplementaryGroups = ["media" "external"];
+      TimeoutStartSec = "2h";
+      Nice = 10;
+      IOSchedulingClass = "idle";
+      PrivateTmp = true;
+      NoNewPrivileges = true;
+    };
+    script = ''
+      set -euo pipefail
+      queue=/var/lib/bazarr-autotranslate/queue
+      while true; do
+        mapfile -d "" entries < <(find "$queue" -maxdepth 1 -type f -name '*.path' -print0)
+        if [ "''${#entries[@]}" -eq 0 ]; then
+          break
+        fi
+        for entry in "''${entries[@]}"; do
+          video=$(head -n 1 "$entry")
+          if [ -n "$video" ]; then
+            ${python}/bin/python ${./bazarr-autotranslate.py} \
+              --only "$video" --max-items 1 --min-size-mb 0 || true
+          fi
+          rm -f "$entry"
+        done
+      done
+    '';
+  };
+
+  systemd.paths.bazarr-autotranslate-queue = {
+    description = "Watch for imported media that needs pt-BR translation";
+    wantedBy = ["multi-user.target"];
+    pathConfig = {
+      DirectoryNotEmpty = "/var/lib/bazarr-autotranslate/queue";
+      Unit = "bazarr-autotranslate-queue.service";
     };
   };
 
