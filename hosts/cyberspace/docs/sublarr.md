@@ -6,10 +6,12 @@ the loopback-only Sonarr, Radarr and Jellyfin APIs. Caddy is the only external
 route:
 
 - URL: `https://sublarr.cyberspace.pcasaretto.com`
-- HTTP basic auth user: `admin`
-- Initial password: delivered with the deployment message; rotate by replacing
-  `basicAuthHash` in `hosts/cyberspace/caddy/services/sublarr.nix` with
-  `caddy hash-password --plaintext '<new password>'`.
+- Passwordless: no HTTP basic auth. The Caddy vhost only accepts clients from
+  the tailnet (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), the local LAN
+  (`192.168.4.0/22`) and localhost; everything else gets `403`.
+- Sublarr's own UI auth is intentionally unconfigured. Any device on those
+  networks can administer Sublarr. Use Tailscale ACLs to restrict devices, or
+  re-add Caddy `basic_auth` if that is too broad.
 
 ## Current safety posture
 
@@ -18,8 +20,8 @@ route:
   Bazarr do not race for the same files. Manual UI searches/jobs still work.
 - To cut over, retire Bazarr first and then change the environment to
   `SUBLARR_SCHEDULER_ROLE = "primary"`.
-- The trial container `sublarr-trial` must be stopped before activation; both
-  bind port 5765.
+- The rootless trial container has been removed; port 5765 is free for the Nix
+  container.
 
 ## State and migration
 

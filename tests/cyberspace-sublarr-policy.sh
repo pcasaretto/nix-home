@@ -37,8 +37,11 @@ nix eval --json .#nixosConfigurations.cyberspace.config --apply 'c: {
   (.requires | index("nas-storage-init.service") != null) and
   (.requires | index("sublarr-bootstrap.service") != null) and
   (.after | index("sublarr-bootstrap.service") != null) and
-  (.proxy | contains("basic_auth")) and
+  (.proxy | contains("@private remote_ip 127.0.0.1/32 ::1/128 100.64.0.0/10 fd7a:115c:a1e0::/48 192.168.4.0/22")) and
+  (.proxy | contains("handle @private")) and
   (.proxy | contains("reverse_proxy http://127.0.0.1:5765")) and
+  (.proxy | contains("respond 403")) and
+  (.proxy | contains("basic_auth") | not) and
   (.registered.enabled == true) and
   (.registered.url == "https://sublarr.\(.domain)") and
   (.registered.port == 5765)

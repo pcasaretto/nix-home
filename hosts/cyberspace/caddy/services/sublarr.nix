@@ -6,9 +6,6 @@
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
   port = ports.media.sublarr;
-  # bcrypt for the initial `admin` password. Rotate with:
-  #   caddy hash-password --plaintext '<new password>'
-  basicAuthHash = "$2a$14$Ypi/czQfYQLL4kMPgmu.g.gI.9j9rXwdY4P6G5JLWHhnp31bNPbvG";
 in {
   # Sublarr is UI-first: the database under /var/lib/sublarr holds providers,
   # profiles and credentials. The Nix module owns lifecycle, storage, network
@@ -121,10 +118,14 @@ in {
   services.caddy.virtualHosts."sublarr.${domain}" = {
     extraConfig = ''
       ${config.services.cyberspace.tlsConfig}
-      basic_auth {
-        admin ${basicAuthHash}
+
+      # Passwordless: the subdomain is reachable only from the tailnet, the
+      # local LAN, and localhost. Sublarr's own UI auth stays unconfigured.
+      @private remote_ip 127.0.0.1/32 ::1/128 100.64.0.0/10 fd7a:115c:a1e0::/48 192.168.4.0/22
+      handle @private {
+        reverse_proxy http://127.0.0.1:${toString port}
       }
-      reverse_proxy http://127.0.0.1:${toString port}
+      respond 403
     '';
   };
 }
