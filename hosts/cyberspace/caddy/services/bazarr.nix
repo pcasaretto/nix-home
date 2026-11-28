@@ -5,6 +5,7 @@
 }: let
   inherit (config.services.cyberspace) domain ports;
   python = pkgs.python3.withPackages (ps: [ps.pyyaml]);
+  ffmpeg = pkgs.ffmpeg-headless;
 in {
   services.bazarr = {
     enable = true;
@@ -84,6 +85,50 @@ in {
         "telegram-chat-id:${config.sops.secrets.clawdbot-telegram-chat-id.path}"
       ];
       ExecStart = "${python}/bin/python ${./bazarr-notifications.py}";
+    };
+  };
+
+  # Bazarr only translates subtitles that already exist as external files. It
+  # never falls back to an embedded English track when a pt-BR subtitle is
+  # missing. This companion job fills that gap with a cheap model through the
+  # omp harness and leaves Bazarr to index the result on its next disk scan.
+  systemd.services.bazarr-autotranslate = {
+    description = "Translate missing pt-BR subtitles from English with omp";
+    requires = ["mnt-external.mount" "nas-storage-init.service"];
+    after = ["mnt-external.mount" "nas-storage-init.service" "bazarr.service"];
+    path = [pkgs.omp ffmpeg pkgs.coreutils];
+    environment = {
+      HOME = "/home/pcasaretto";
+      BAZARR_MEDIA_ROOT = "/mnt/external/media";
+      BAZARR_AUTOTRANSLATE_TARGET = "pt-BR";
+      BAZARR_AUTOTRANSLATE_SOURCE = "en";
+      BAZARR_AUTOTRANSLATE_MODEL = "fireworks/deepseek-v4.1-flash-1017";
+      BAZARR_AUTOTRANSLATE_MAX_ITEMS = "2";
+      BAZARR_AUTOTRANSLATE_TIMEOUT = "180";
+      BAZARR_FFPROBE = "${ffmpeg}/bin/ffprobe";
+      BAZARR_FFMPEG = "${ffmpeg}/bin/ffmpeg";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      User = "pcasaretto";
+      Group = "users";
+      SupplementaryGroups = ["media" "external"];
+      TimeoutStartSec = "1h";
+      Nice = 10;
+      IOSchedulingClass = "idle";
+      PrivateTmp = true;
+      NoNewPrivileges = true;
+    };
+    script = "${python}/bin/python ${./bazarr-autotranslate.py}";
+  };
+
+  systemd.timers.bazarr-autotranslate = {
+    description = "Periodically translate missing pt-BR subtitles";
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnCalendar = "hourly";
+      RandomizedDelaySec = "10m";
+      Persistent = true;
     };
   };
 
