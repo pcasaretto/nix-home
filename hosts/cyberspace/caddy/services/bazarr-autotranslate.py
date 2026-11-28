@@ -339,13 +339,29 @@ def convert_external(source: Path, destination: Path, ffmpeg: str) -> None:
         raise RuntimeError(proc.stderr.strip() or "ffmpeg conversion failed")
 
 
-def write_atomic(path: Path, content: str) -> None:
-    temporary = path.with_name(path.name + ".tmp")
+def write_atomic(path: Path, content: str) -> bool:
+    """Write content unless the target already exists; return whether it wrote.
+
+    Bazarr may download or save a subtitle while a translation batch is running.
+    Creating the final name with a hard link makes the existence check and the
+    write one atomic operation, so a late Bazarr result is never overwritten.
+    """
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with open(temporary, "w", encoding="utf-8", newline="\n") as stream:
             stream.write(content)
         os.chmod(temporary, 0o664)
-        os.replace(temporary, path)
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            return False
+        except OSError:
+            # Some network filesystems reject hard links; keep the no-clobber
+            # check and fall back to an atomic rename.
+            if path.exists():
+                return False
+            os.replace(temporary, path)
+        return True
     finally:
         if temporary.exists():
             temporary.unlink()
@@ -399,7 +415,12 @@ def process_video(
             extract_subtitle(video, embedded, scratch, ffmpeg)
         cues = parse_srt(scratch.read_text(encoding="utf-8", errors="replace"))
         translated = translate_cues(cues, translate)
-        write_atomic(target, render_srt(translated))
+        if target_exists(video, target_lang):
+            print(f"keep    {target} (appeared during translation)")
+            return False
+        if not write_atomic(target, render_srt(translated)):
+            print(f"keep    {target} (appeared during translation)")
+            return False
     print(f"wrote   {target} ({len(translated)} cues)")
     return True
 

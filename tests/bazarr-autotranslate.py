@@ -153,6 +153,47 @@ class DiscoveryTests(unittest.TestCase):
 
 
 class ProcessTests(unittest.TestCase):
+    def test_write_atomic_does_not_clobber(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "Movie.pt-BR.srt"
+            target.write_text("existing\n")
+            self.assertFalse(bat.write_atomic(target, "replacement\n"))
+            self.assertEqual(target.read_text(), "existing\n")
+            self.assertEqual(
+                [path.name for path in Path(directory).iterdir()], [target.name]
+            )
+
+    def test_target_written_during_translation_wins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            video = root / "Movie.mkv"
+            video.touch()
+            (root / "Movie.en.srt").write_text(
+                "1\n00:00:01,000 --> 00:00:02,000\nHello\n"
+            )
+
+            def bazarr_finishes_first(prompt):
+                (root / "Movie.pob.srt").write_text(
+                    "1\n00:00:01,000 --> 00:00:02,000\nOlá\n"
+                )
+                return fake_translate(prompt)
+
+            self.assertFalse(
+                bat.process_video(
+                    video,
+                    target_lang="pt-BR",
+                    source_lang="en",
+                    translate=bazarr_finishes_first,
+                    ffprobe="unused",
+                    ffmpeg="unused",
+                )
+            )
+            self.assertFalse((root / "Movie.pt-BR.srt").exists())
+            self.assertEqual(
+                (root / "Movie.pob.srt").read_text(),
+                "1\n00:00:01,000 --> 00:00:02,000\nOlá\n",
+            )
+
     def test_external_source_writes_target_once(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

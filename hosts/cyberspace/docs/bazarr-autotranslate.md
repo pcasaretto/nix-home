@@ -39,6 +39,21 @@ filled gradually. Set it to `0` for an unbounded manual run. The unit runs as
 `pcasaretto` because the `omp` profile lives in that home directory; it has the
 `media` and `external` groups for the existing media tree.
 
+## Concurrency with Bazarr
+
+- The job does not take over Bazarr's search. Bazarr may still search for pt-BR
+  at the same time; that is fine, and a native subtitle found by Bazarr is
+  normally better than a translation.
+- Bazarr may finish a download while a translation batch is running. The job
+  rechecks for any non-empty `.pt-BR`, `.pob`, or `.pb` sidecar after the batch
+  and installs its file with an atomic hard link, so it never overwrites a
+  subtitle that appeared in the meantime.
+- If Bazarr later upgrades a translated subtitle with a native one, Bazarr's
+  normal upgrade rules apply. The companion job does not fight that.
+- The job does not use Bazarr's history, wanted list, or translator settings,
+  so the two can occasionally search the same episode in the same window. The
+  work is capped at two items per run to keep that overlap small.
+
 ## Scope and failure behavior
 
 - Cue numbers, cue count, and timestamps are validated after every model call.
