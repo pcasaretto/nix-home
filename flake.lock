@@ -1051,7 +1051,6 @@
         "qmd": "qmd",
         "sops-nix": "sops-nix",
         "spellbook": "spellbook",
-        "tabline-wez": "tabline-wez",
         "tmux-git-worktree": "tmux-git-worktree",
         "try": "try"
       }
@@ -1183,22 +1182,6 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
-        "type": "github"
-      }
-    },
-    "tabline-wez": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1782654072,
-        "narHash": "sha256-NJ0pG+mkAEAtZmfqE/l/c9hnM1QBRHHlByW+tj01Kvk=",
-        "owner": "michaelbrusegard",
-        "repo": "tabline.wez",
-        "rev": "d0749dfae91c51e9dadfc6d58cbc6b39df0fe258",
-        "type": "github"
-      },
-      "original": {
-        "owner": "michaelbrusegard",
-        "repo": "tabline.wez",
         "type": "github"
       }
     },

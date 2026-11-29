@@ -69,11 +69,6 @@
     tmux-git-worktree.url = "github:pcasaretto/tmux-git-worktree";
     tmux-git-worktree.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
-    tabline-wez = {
-      url = "github:michaelbrusegard/tabline.wez";
-      flake = false;
-    };
-
     hyprland.url = "github:hyprwm/Hyprland";
     # Don't override nixpkgs - Hyprland needs its own nixpkgs for glaze and other deps
 

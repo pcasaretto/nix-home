@@ -10,8 +10,6 @@
 
     inputs.nix-index-database.homeModules.nix-index
 
-    ./../../../modules/home-manager/wezterm-plugins.nix
-
     ./claude-code
     ./pi
     ./direnv.nix
@@ -24,7 +22,6 @@
     ./tmux.nix
     ./try.nix
     ./qmd.nix
-    ./wezterm.nix
     ./xdg.nix
     ./zsh.nix
   ];

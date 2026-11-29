@@ -5,7 +5,6 @@ pkgs: {
   guitar-tuner = pkgs.callPackage ./guitar-tuner {};
   razer-control = pkgs.callPackage ./razer-control {};
   cc-safety-net = pkgs.callPackage ./cc-safety-net {};
-  wezterm-bin = pkgs.callPackage ./wezterm-bin {};
   transmission-exporter = pkgs.callPackage ./transmission-exporter {};
   gamecontroller-udev-rules = pkgs.callPackage ./gamecontroller-udev-rules {};
   clawdbot = pkgs.callPackage ./clawdbot {};

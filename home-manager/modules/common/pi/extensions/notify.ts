@@ -11,9 +11,7 @@
  * Supported terminals:
  *   - iTerm2           — OSC 9
  *   - Ghostty & others — OSC 777
- *   - WezTerm          — OSC 777 with ST terminator
  */
-
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
 import { Text } from "@mariozechner/pi-tui";
 import { Type } from "@sinclair/typebox";
@@ -25,8 +23,6 @@ const sendDesktopNotification = (title: string, body: string): void => {
 
 	if (termProgram === "iTerm.app") {
 		payload = `\x1b]9;${title}: ${body}\x07`;
-	} else if (termProgram === "WezTerm") {
-		payload = `\x1b]777;notify;${title};${body}\x1b\\`;
 	} else {
 		payload = `\x1b]777;notify;${title};${body}\x07`;
 	}
