@@ -48,8 +48,7 @@
 
   # ── systemd service ───────────────────────────────────────────────────────
   systemd.services.clawdbot = {
-    # Replaced by the Hermes Agent user gateway.
-    enable = false;
+    # Retired service; kept disabled to avoid starting the legacy bot.
     description = "Pi-powered Telegram bot (clawdbot)";
     after = ["network-online.target"];
     wants = ["network-online.target"];

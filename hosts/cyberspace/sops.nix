@@ -104,17 +104,6 @@
     mode = "0400";
   };
 
-  # Hermes reuses clawdbot's Telegram bot and Anthropic credentials. Render
-  # them as an env file because Hermes expects KEY=value entries.
-  sops.templates.hermes-env = {
-    owner = "pcasaretto";
-    group = "users";
-    mode = "0400";
-    content = ''
-      TELEGRAM_BOT_TOKEN=${config.sops.placeholder.clawdbot-ai-telegram-token}
-      ANTHROPIC_API_KEY=${config.sops.placeholder.clawdbot-anthropic-key}
-    '';
-  };
 
   # Telegram bot token readable by *arr services (same as clawdbot-telegram-token)
   sops.secrets.telegram-token = {

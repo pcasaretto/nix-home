@@ -1,4 +1,4 @@
-{pkgs, inputs, ...}: {
+{pkgs, ...}: {
   # You can import other home-manager modules here
   imports = [
     # If you want to use modules your own flake exports (from modules/home-manager):
@@ -14,14 +14,6 @@
     ../../../home-manager/modules/common/doom.nix
   ];
 
-  # The NixOS module owns the gateway and state. Keep the Home Manager module
-  # pointed at the same HERMES_HOME so its interactive CLI shares that state.
-  services.hermes-agent = {
-    hermesHome = "/var/lib/hermes/.hermes";
-    package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      git = pkgs.git;
-    };
-  };
 
   # Keep the Tern tailnet server declarative and pass it the Nix-managed access
   # policy. The downloaded closed-beta binary remains installed by Tern.

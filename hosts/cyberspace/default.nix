@@ -26,10 +26,6 @@
     # `home-manager` module
     inputs.home-manager-nixos.nixosModules.home-manager
 
-    # Hermes gateway as a hardened NixOS system service. Home Manager keeps
-    # providing the interactive CLI, but no longer owns the gateway process.
-    inputs.hermes-agent.nixosModules.default
-
     # sops-nix for secrets management
     inputs.sops-nix.nixosModules.sops
 
@@ -56,7 +52,6 @@
     ./clawdbot.nix
     ./external-drive.nix
     ./ha-mcp.nix
-    ./hermes-agent.nix
     ./nomad.nix
     ./budget.nix
     ./budget-deployment.nix
