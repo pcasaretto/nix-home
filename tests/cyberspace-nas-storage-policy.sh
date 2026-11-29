@@ -13,7 +13,7 @@ let
     "sonarr" "sonarr-setup" "sonarr-telegram-setup" "sonarr-prowlarr-sync"
     "transmission" "prometheus-transmission-exporter"
     "prometheus-exportarr-radarr-exporter" "prometheus-exportarr-sonarr-exporter"
-    "pihole-backup"
+    "pihole-backup" "nix-home-backup"
   ];
   paperlessConsumers = [
     "paperless-web" "paperless-consumer" "paperless-scheduler"
@@ -30,6 +30,10 @@ in {
   rollbackDevice = c.fileSystems."/mnt/external-rollback".device;
   rollbackType = c.fileSystems."/mnt/external-rollback".fsType;
   rollbackOptions = c.fileSystems."/mnt/external-rollback".options;
+  nixHomeBackupExists = builtins.hasAttr "nix-home-backup" c.systemd.services;
+  nixHomeBackupUser = c.systemd.services.nix-home-backup.serviceConfig.User;
+  nixHomeBackupCalendar = c.systemd.timers.nix-home-backup.timerConfig.OnCalendar;
+  nixHomeBackupPersistent = c.systemd.timers.nix-home-backup.timerConfig.Persistent;
   storageReadyExists = builtins.hasAttr "nas-storage-ready" c.systemd.services;
   storageInitExists = builtins.hasAttr "nas-storage-init" c.systemd.services;
   paperlessStateExists = builtins.hasAttr "paperless-state-ready" c.systemd.services;
@@ -70,6 +74,10 @@ printf '%s\n' "$config" | jq -e '
   .transmissionPrivateUsersDisabled and
   .paperlessStateRequiresStorage and
   .storageReadyExists and .storageInitExists and
+  .nixHomeBackupExists and
+  .nixHomeBackupUser == "pcasaretto" and
+  .nixHomeBackupCalendar == "*-*-* 03:30:00" and
+  .nixHomeBackupPersistent and
   .nasConsumersRequireStorage and .paperlessConsumersRequireState and
   .usbWatchdogGone and .usbRestartPathGone and .usbRestartPathUnitGone
 ' >/dev/null

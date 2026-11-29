@@ -6,6 +6,7 @@
 }: let
   driveUuid = "cc461254-dbd7-43fb-9d5d-06c4ccec15f7";
   mountpoint = "/mnt/external";
+  nixHomeBackupDirectory = "${mountpoint}/backup/nix-home/snapshots";
   nasSource = "192.168.4.30:/volume/79703010-a862-4efe-91e6-ae5deda4e519/.srv/.unifi-drive/Shared_Drive/.data";
 
   nasMountCheck = pkgs.writeShellScript "nas-storage-ready" ''
@@ -18,6 +19,7 @@
     umask 0002
     ${pkgs.coreutils}/bin/mkdir -p \
       "${mountpoint}/backups/cyberspace/pihole" \
+      "${nixHomeBackupDirectory}" \
       "${mountpoint}/downloads/.incomplete" \
       "${mountpoint}/downloads/sonarr" \
       "${mountpoint}/downloads/radarr" \
@@ -42,6 +44,38 @@
       exit 1
     fi
   '';
+  nixHomeBackupScript = pkgs.writeShellScript "nix-home-backup" ''
+    set -euo pipefail
+
+    if ! ${pkgs.util-linux}/bin/findmnt -rn -M "${mountpoint}" -S "${nasSource}" -t nfs >/dev/null; then
+      echo "Refusing Nix configuration backup: expected NAS mount is not active" >&2
+      exit 1
+    fi
+
+    ${pkgs.coreutils}/bin/install -d -m 0750 "${nixHomeBackupDirectory}"
+    timestamp=$(${pkgs.coreutils}/bin/date -u +%Y%m%dT%H%M%SZ)
+    snapshot="${nixHomeBackupDirectory}/$timestamp"
+    temporary="${nixHomeBackupDirectory}/.incomplete-$timestamp-$$"
+    if [ -e "$snapshot" ]; then
+      echo "Refusing to overwrite existing snapshot: $snapshot" >&2
+      exit 1
+    fi
+
+    cleanup() {
+      ${pkgs.coreutils}/bin/rm -rf -- "$temporary"
+    }
+    trap cleanup EXIT
+
+    ${pkgs.coreutils}/bin/mkdir "$temporary"
+    ${pkgs.rsync}/bin/rsync --archive --no-owner --no-group -- /srv/nix-home/ "$temporary/"
+    ${pkgs.coreutils}/bin/mv -- "$temporary" "$snapshot"
+    trap - EXIT
+
+    # Keep daily snapshots for 30 days; prune only after a new snapshot is published.
+    ${pkgs.findutils}/bin/find "${nixHomeBackupDirectory}" \
+      -mindepth 1 -maxdepth 1 -type d -name '????????T??????Z' -mtime +30 \
+      -exec ${pkgs.coreutils}/bin/rm -rf -- {} +
+  '';
 
   nasConsumers = [
     "podman-sublarr"
@@ -60,6 +94,7 @@
     "prometheus-exportarr-radarr-exporter"
     "prometheus-exportarr-sonarr-exporter"
     "pihole-backup"
+    "nix-home-backup"
   ];
   paperlessConsumers = [
     "paperless-web"
@@ -157,7 +192,27 @@ in {
           ExecStart = paperlessStateCheck;
         };
       };
+
+      nix-home-backup = {
+        description = "Back up the Nix configuration to the NAS";
+        requires = ["nas-storage-init.service"];
+        after = ["nas-storage-init.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          User = "pcasaretto";
+          ExecStart = nixHomeBackupScript;
+        };
+      };
     };
+  systemd.timers.nix-home-backup = {
+    description = "Daily Nix configuration backup to the NAS";
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnCalendar = "*-*-* 03:30:00";
+      Persistent = true;
+      RandomizedDelaySec = "15m";
+    };
+  };
 
   # Disable autosuspend for the retained SanDisk rollback source.
   services.udev.extraRules = ''
