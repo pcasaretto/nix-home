@@ -17,6 +17,10 @@ nix eval --json .#nixosConfigurations.cyberspace.config --apply 'c: {
   proxy = c.services.caddy.virtualHosts."sublarr.${c.services.cyberspace.domain}".extraConfig or "";
   registered = c.services.cyberspace.registeredServices.sublarr;
   domain = c.services.cyberspace.domain;
+  setup = c.systemd.services.sublarr-setup.script or "";
+  setupCreds = c.systemd.services.sublarr-setup.serviceConfig.LoadCredential or [];
+  setupEnv = c.systemd.services.sublarr-setup.environment or {};
+  setupRequires = c.systemd.services.sublarr-setup.requires or [];
 }' | jq -e '
   (.port == 5765) and
   (.image | startswith("ghcr.io/abrechen2/sublarr@sha256:")) and
@@ -42,6 +46,11 @@ nix eval --json .#nixosConfigurations.cyberspace.config --apply 'c: {
   (.proxy | contains("reverse_proxy http://127.0.0.1:5765")) and
   (.proxy | contains("respond 403")) and
   (.proxy | contains("basic_auth") | not) and
+  (.setup | contains("sublarr-setup.py")) and
+  (.setupCreds | any(startswith("sonarr-api-key:"))) and
+  (.setupCreds | any(startswith("radarr-api-key:"))) and
+  (.setupEnv.SUBLARR_URL == "http://127.0.0.1:5765") and
+  (.setupRequires | index("podman-sublarr.service") != null) and
   (.registered.enabled == true) and
   (.registered.url == "https://sublarr.\(.domain)") and
   (.registered.port == 5765)

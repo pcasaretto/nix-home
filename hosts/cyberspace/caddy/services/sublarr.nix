@@ -105,6 +105,26 @@ in {
     ];
   };
 
+  # The UI owns provider/profile state, but the loopback *arr connections are
+  # host policy: recreate them from sops if the database was replaced or the
+  # user removed one while testing.
+  systemd.services.sublarr-setup = {
+    description = "Ensure Sublarr Arr connections";
+    wantedBy = ["multi-user.target"];
+    requires = ["podman-sublarr.service"];
+    after = ["podman-sublarr.service"];
+    environment.SUBLARR_URL = "http://127.0.0.1:${toString port}";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      LoadCredential = [
+        "sonarr-api-key:${config.sops.secrets.sonarr-api-key.path}"
+        "radarr-api-key:${config.sops.secrets.radarr-api-key.path}"
+      ];
+    };
+    script = "${pkgs.python3}/bin/python ${./sublarr-setup.py}";
+  };
+
   services.cyberspace.registeredServices.sublarr = {
     name = "Sublarr";
     description = "Subtitle manager for Sonarr and Radarr";

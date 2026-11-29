@@ -30,6 +30,11 @@ route:
   `/home/pcasaretto/.local/share/sublarr/config` once, if `/var/lib/sublarr`
   does not already have a database. A fresh install starts empty and is
   configured through the UI.
+- `sublarr-setup.service` reconciles the loopback Sonarr and Radarr connections
+  from sops on every boot. If the database is replaced, or one connection is
+  removed while testing, the next boot restores it. It also seeds the media
+  path mapping and selects `qwen3:latest` when no Ollama model is configured.
+  Other UI state (providers, profiles, media servers) is not overwritten.
 - Back up `sublarr.db` together with `.encryption_key`; the key decrypts stored
   provider credentials.
 
