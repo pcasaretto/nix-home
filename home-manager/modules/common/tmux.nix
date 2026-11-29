@@ -37,7 +37,7 @@
         '';
       }
       {
-        plugin = inputs.tmux-git-worktree.packages.${pkgs.system}.default;
+        plugin = inputs.tmux-git-worktree.packages.${pkgs.stdenv.hostPlatform.system}.default;
         extraConfig = ''
           # status left look and feel
           set -g status-left-length 100

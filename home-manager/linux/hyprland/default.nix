@@ -27,6 +27,7 @@ in
   # Hyprland window manager configuration
   wayland.windowManager.hyprland = {
     enable = true;
+    configType = "lua";
     package = fixedHyprland;
     # Same pinned portal source as Hyprland, linked to the patched host Qt/Brotli.
     portalPackage = pkgs.xdg-desktop-portal-hyprland.overrideAttrs (_: {

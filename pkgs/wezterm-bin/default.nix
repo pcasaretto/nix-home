@@ -13,7 +13,11 @@
   wayland,
   libxkbcommon,
   libGL,
-  xorg,
+  libx11,
+  libxcb,
+  libxcursor,
+  libxcb-wm,
+  libxcb-image,
   vulkan-loader,
   libgcc,
 }:
@@ -50,11 +54,11 @@ let
     wayland
     libxkbcommon
     libGL
-    xorg.libX11
-    xorg.libxcb
-    xorg.libXcursor
-    xorg.xcbutilwm
-    xorg.xcbutilimage
+    libx11
+    libxcb
+    libxcursor
+    libxcb-wm
+    libxcb-image
     vulkan-loader
     libgcc.lib
   ];
