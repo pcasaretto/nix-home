@@ -1,6 +1,6 @@
 # Sublarr
 
-Sublarr replaces Bazarr's subtitle search/download/upgrade role. It runs as an
+Sublarr is the host's subtitle search/download/upgrade service. It runs as an
 OCI container (`podman-sublarr.service`) with host networking so it can reach
 the loopback-only Sonarr, Radarr and Jellyfin APIs. Caddy is the only external
 route:
@@ -15,12 +15,12 @@ route:
 
 ## Current safety posture
 
-- Media is mounted read-write, but `SUBLARR_SCHEDULER_ROLE=disabled`.
-  Background scans, wanted searches and upgrades are suspended, so Sublarr and
-  Bazarr do not race for the same files. Manual UI searches/jobs still work.
-- To cut over, retire Bazarr first and then change the environment to
-  `SUBLARR_SCHEDULER_ROLE = "primary"`.
-- The rootless trial container has been removed; port 5765 is free for the Nix
+- Bazarr is removed from the configuration. Sublarr runs with
+  `SUBLARR_SCHEDULER_ROLE=primary`, so it is the sole background subtitle
+  writer.
+- Media is mounted read-write. Monitor the first scheduled wanted/upgrade
+  passes in the Activity and Wanted views.
+- The rootless trial container has been removed; port 5765 is used by the Nix
   container.
 
 ## State and migration
@@ -40,7 +40,7 @@ route:
 
 ## Language configuration
 
-Sublarr's provider layer accepts `pt`, not Bazarr's `pb` or BCP-47 `pt-BR`.
+Sublarr's provider layer accepts `pt`, not `pb` or BCP-47 `pt-BR`.
 The seeded profile is named `Portuguese (Brazil)` and targets `pt`; provider
 results may be Brazilian or European Portuguese. The Ollama translation target
 uses the profile's display name. Re-scan wanted items after changing a
@@ -48,10 +48,10 @@ profile's target language.
 
 Provider coverage in the current state:
 
-- OpenSubtitles.com/org credentials imported from Bazarr.
+- OpenSubtitles.com/org credentials imported during migration.
 - `provider_budget_enabled` is off because the key pool has no OpenSubtitles
   row; add a pool row before re-enabling it.
-- LegendasNet is not a Sublarr provider; its Bazarr credentials were not
+- LegendasNet is not a Sublarr provider; its credentials were not
   imported.
 
 ## Operations

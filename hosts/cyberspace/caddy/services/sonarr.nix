@@ -98,37 +98,6 @@ in {
         echo "Transmission already configured"
       fi
 
-      # Enqueue imported episodes for the pt-BR fallback translator. This is a
-      # Sonarr Custom Script connection, not a Bazarr plugin: Bazarr has no
-      # post-search hook to extend.
-      HOOK_NAME="Bazarr Autotranslate"
-      HOOK_PATH="${./bazarr-autotranslate-import.sh}"
-      EXISTING=$(${pkgs.curl}/bin/curl -sf http://127.0.0.1:${toString ports.media.sonarr}/api/v3/notification -H "X-Api-Key: $API_KEY" | ${pkgs.jq}/bin/jq -c --arg name "$HOOK_NAME" '.[] | select(.name == $name)' 2>/dev/null || true)
-      EXISTING_ID=$(printf '%s' "$EXISTING" | ${pkgs.jq}/bin/jq -r '.id // empty' 2>/dev/null || true)
-      EXISTING_PATH=$(printf '%s' "$EXISTING" | ${pkgs.jq}/bin/jq -r '[.fields[]? | select(.name == "path") | .value][0] // empty' 2>/dev/null || true)
-      if [ -n "$EXISTING_ID" ] && [ "$EXISTING_PATH" = "$HOOK_PATH" ]; then
-        echo "Autotranslate hook already configured"
-      else
-        if [ -n "$EXISTING_ID" ]; then
-          ${pkgs.curl}/bin/curl -sf -X DELETE "http://127.0.0.1:${toString ports.media.sonarr}/api/v3/notification/$EXISTING_ID" -H "X-Api-Key: $API_KEY" > /dev/null || true
-        fi
-        PAYLOAD=$(${pkgs.jq}/bin/jq -n --arg name "$HOOK_NAME" --arg path "$HOOK_PATH" '{
-          name: $name,
-          implementation: "CustomScript",
-          implementationName: "Custom Script",
-          configContract: "CustomScriptSettings",
-          fields: [
-            {name: "path", value: $path},
-            {name: "arguments", value: ""}
-          ],
-          onDownload: true,
-          onUpgrade: true
-        }')
-        ${pkgs.curl}/bin/curl -sf -X POST http://127.0.0.1:${toString ports.media.sonarr}/api/v3/notification \
-          -H "Content-Type: application/json" \
-          -H "X-Api-Key: $API_KEY" \
-          -d "$PAYLOAD" && echo "Autotranslate hook configured" || echo "Failed to configure autotranslate hook"
-      fi
     '';
   };
 
@@ -234,7 +203,7 @@ in {
     after = ["mnt-external.mount"];
     serviceConfig = {
       SupplementaryGroups = ["external"];
-      # Let Bazarr (also in media) create subtitles in new episode folders.
+      # Keep shared-media permissions for subtitles and new episode folders.
       UMask = lib.mkForce "0002";
     };
   };

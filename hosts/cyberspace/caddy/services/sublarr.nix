@@ -52,9 +52,8 @@ in {
       SUBLARR_MEDIA_PATH = "/media";
       SUBLARR_CONFIG_DIR = "/config";
       SUBLARR_PORT = toString port;
-      # Keep the scheduler off until Bazarr is retired. Manual UI searches and
-      # explicit jobs still work; the two writers do not race by default.
-      SUBLARR_SCHEDULER_ROLE = "disabled";
+      # Bazarr is retired; Sublarr is the sole background writer.
+      SUBLARR_SCHEDULER_ROLE = "primary";
       SUBLARR_STATS_ENDPOINT = "";
       SUBLARR_LOG_LEVEL = "INFO";
     };

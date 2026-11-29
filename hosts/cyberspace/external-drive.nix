@@ -44,8 +44,7 @@
   '';
 
   nasConsumers = [
-    "bazarr"
-    "bazarr-telegram-setup"
+    "podman-sublarr"
     "jellyfin"
     "jellyfin-admin-init"
     "radarr"

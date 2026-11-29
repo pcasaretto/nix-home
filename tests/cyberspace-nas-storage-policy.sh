@@ -8,7 +8,7 @@ let
   flake = builtins.getFlake (toString ./.);
   c = flake.nixosConfigurations.cyberspace.config;
   nasConsumers = [
-    "bazarr" "bazarr-telegram-setup" "jellyfin" "jellyfin-admin-init"
+    "podman-sublarr" "jellyfin" "jellyfin-admin-init"
     "radarr" "radarr-setup" "radarr-telegram-setup" "radarr-prowlarr-sync"
     "sonarr" "sonarr-setup" "sonarr-telegram-setup" "sonarr-prowlarr-sync"
     "transmission" "prometheus-transmission-exporter"

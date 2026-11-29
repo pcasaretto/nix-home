@@ -31,7 +31,7 @@ nix eval --json .#nixosConfigurations.cyberspace.config --apply 'c: {
   (.env.PUID == "1000") and (.env.PGID == "1002") and
   (.env.SUBLARR_MEDIA_PATH == "/media") and
   (.env.SUBLARR_CONFIG_DIR == "/config") and
-  (.env.SUBLARR_SCHEDULER_ROLE == "disabled") and
+  (.env.SUBLARR_SCHEDULER_ROLE == "primary") and
   (.env.SUBLARR_STATS_ENDPOINT == "") and
   .autoStart and
   (.tmpfiles | any(test("/var/lib/sublarr"))) and
