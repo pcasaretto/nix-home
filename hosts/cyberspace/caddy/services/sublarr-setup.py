@@ -36,8 +36,8 @@ def wait_for_api():
 
 def merged(instances, wanted):
     by_url = {instance["url"]: instance for instance in instances if instance.get("url")}
-    if wanted["url"] not in by_url:
-        by_url[wanted["url"]] = wanted
+    existing = by_url.get(wanted["url"])
+    by_url[wanted["url"]] = {**existing, **wanted} if existing else wanted
     return list(by_url.values())
 
 
@@ -55,14 +55,14 @@ def main():
     existing_radarr = request("/api/v1/radarr/instances")
     sonarr = merged(
         existing_sonarr,
-        {"name": "Sonarr", "url": "http://127.0.0.1:8989", "api_key": sonarr_key},
+        {"id": "sonarr", "name": "Sonarr", "url": "http://127.0.0.1:8989", "api_key": sonarr_key},
     )
     radarr = merged(
         existing_radarr,
-        {"name": "Radarr", "url": "http://127.0.0.1:7878", "api_key": radarr_key},
+        {"id": "radarr", "name": "Radarr", "url": "http://127.0.0.1:7878", "api_key": radarr_key},
     )
     current = request("/api/v1/config")
-    key = lambda item: (item.get("url"), item.get("api_key"))
+    key = lambda item: (item.get("id"), item.get("url"), item.get("api_key"))
     if {key(item) for item in sonarr} != {key(item) for item in existing_sonarr}:
         updates["sonarr_instances_json"] = json.dumps(sonarr)
     if {key(item) for item in radarr} != {key(item) for item in existing_radarr}:
