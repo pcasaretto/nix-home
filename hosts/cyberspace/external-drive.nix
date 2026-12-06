@@ -7,11 +7,11 @@
   driveUuid = "cc461254-dbd7-43fb-9d5d-06c4ccec15f7";
   mountpoint = "/mnt/external";
   nixHomeBackupDirectory = "${mountpoint}/backup/nix-home/snapshots";
-  nasSource = "192.168.4.30:/volume/79703010-a862-4efe-91e6-ae5deda4e519/.srv/.unifi-drive/Shared_Drive/.data";
+  nasSource = "192.168.4.30:/Shared_Drive";
 
   nasMountCheck = pkgs.writeShellScript "nas-storage-ready" ''
     set -euo pipefail
-    ${pkgs.util-linux}/bin/findmnt -rn -M "${mountpoint}" -S "${nasSource}" -t nfs >/dev/null
+    ${pkgs.util-linux}/bin/findmnt -rn -M "${mountpoint}" -S "${nasSource}" -t nfs,nfs4 >/dev/null
   '';
 
   nasDirectoryInit = pkgs.writeShellScript "nas-storage-init" ''
@@ -112,7 +112,7 @@ in {
     fsType = "nfs";
     options = [
       "rw"
-      "vers=3"
+      "vers=4.1"
       "_netdev"
       "nofail"
       "noauto"

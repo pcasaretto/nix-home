@@ -59,7 +59,8 @@ in {
 
 printf '%s\n' "$config" | jq -e '
   .mountType == "nfs" and
-  .mountDevice == "192.168.4.30:/volume/79703010-a862-4efe-91e6-ae5deda4e519/.srv/.unifi-drive/Shared_Drive/.data" and
+  .mountDevice == "192.168.4.30:/Shared_Drive" and
+  (.mountOptions | index("vers=4.1") != null) and
   (.mountOptions | index("rw") != null) and
   (.mountOptions | index("hard") != null) and
   .paperlessDataDir == "/var/lib/paperless" and
