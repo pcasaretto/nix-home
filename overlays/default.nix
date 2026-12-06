@@ -1,11 +1,10 @@
 # This file defines overlays
 {inputs, ...}: {
   # This one brings our custom packages from the 'pkgs' directory
-  additions = final: _prev:
-    import ../pkgs {
-      pkgs = final;
-      inherit (final) callPackage;
-    };
+  additions = final: _prev: import ../pkgs {
+    pkgs = final;
+    inherit (final) callPackage;
+  };
 
   # This one contains whatever you want to overlay
   # You can change versions, add patches, set compilation flags, anything really.
@@ -35,12 +34,12 @@
 
   # Spellbook D&D 5e spell reference SPA from external flake
   spellbook = final: _prev: {
-    spellbook = inputs.spellbook.packages.${final.stdenv.hostPlatform.system}.default;
+    spellbook = inputs.spellbook.packages.${final.system}.default;
   };
 
   # 5etools 2014 static site from local flake input
   fiveetools = final: _prev: {
-    fiveetools = inputs.fiveetools.packages.${final.stdenv.hostPlatform.system}.default;
+    fiveetools = inputs.fiveetools.packages.${final.system}.default;
   };
 
   # Add tmux-git-worktree plugin to tmuxPlugins
@@ -48,7 +47,7 @@
     tmuxPlugins =
       prev.tmuxPlugins
       // {
-        git-worktree = inputs.tmux-git-worktree.packages.${final.stdenv.hostPlatform.system}.default;
+        git-worktree = inputs.tmux-git-worktree.packages.${final.system}.default;
       };
   };
 }
