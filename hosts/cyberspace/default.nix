@@ -102,9 +102,8 @@
   # Optional AVD firmware is not provided by the pinned 26.05 package set.
   hardware.asahi.avd.enable = false;
 
-  # Preserve the working Asahi boot path while updating userspace to 26.05.
-  # Test a systemd-initrd migration separately before changing the boot path.
-  boot.initrd.systemd.enable = false;
+  # Use the systemd initrd; the scripted initrd is deprecated in NixOS 26.05.
+  boot.initrd.systemd.enable = true;
 
   # The 476 MiB ESP cannot hold kernels for GRUB's default 100 generations.
   # Keep the current generation plus two rollback entries on /boot.
