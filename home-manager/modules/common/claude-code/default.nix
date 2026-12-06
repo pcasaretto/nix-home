@@ -45,21 +45,28 @@
     };
   };
   nixSettingsFile = pkgs.writeText "claude-settings-nix.json" (builtins.toJSON nixSettings);
+  # Downstream flakes may still consume these modules with Home Manager
+  # 25.11; `context` and `skills` only exist from 26.05 on.
+  isNewHomeManager = lib.versionAtLeast config.home.version.release "26.05";
 in {
-  programs.claude-code = {
-    enable = true;
-    package = null; # Managed externally (not via nix)
-
-    context = lib.mkIf pkgs.stdenv.hostPlatform.isLinux ./memory-personal.md;
-    memory.source = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin ./memory-personal.md;
-
-    commandsDir = ./commands;
-    # Home Manager 26.05 uses `skills` instead of the older `skillsDir`;
-    # keep the 25.11 macOS configuration on its existing option.
-    skills = lib.mkIf pkgs.stdenv.hostPlatform.isLinux commonSkills;
-    skillsDir = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin combinedSkillsDir;
-    agentsDir = ./agents;
-  };
+  programs.claude-code =
+    {
+      enable = true;
+      package = null; # Managed externally (not via nix)
+      commandsDir = ./commands;
+      agentsDir = ./agents;
+    }
+    # Home Manager 26.05+ replaced `skillsDir` with `skills` and added
+    # `context`; 25.11 still only has the older options. Omit the ones a
+    # version does not define instead of guarding them with `mkIf`.
+    // lib.optionalAttrs isNewHomeManager {
+      context = ./memory-personal.md;
+      skills = commonSkills;
+    }
+    // lib.optionalAttrs (!isNewHomeManager) {
+      memory.source = ./memory-personal.md;
+      skillsDir = combinedSkillsDir;
+    };
 
   # Merge nix settings into existing settings.json (preserves Shopify auth config)
   home.activation.mergeClaudeSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''

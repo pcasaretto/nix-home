@@ -1,5 +1,8 @@
-{ pkgs, inputs, ... }:
-let
+{
+  pkgs,
+  inputs,
+  ...
+}: let
   system = pkgs.stdenv.hostPlatform.system;
   libjxl = inputs.hyprland.inputs.nixpkgs.legacyPackages.${system}.libjxl.override {
     brotli = pkgs.brotli;
@@ -10,9 +13,7 @@ let
   fixedHyprland = inputs.hyprland.packages.${system}.hyprland.override {
     inherit hyprgraphics;
   };
-in
-
-{
+in {
   # Import all modular configuration files
   imports = [
     ./envs.nix
@@ -29,11 +30,6 @@ in
     enable = true;
     configType = "lua";
     package = fixedHyprland;
-    # Same pinned portal source as Hyprland, linked to the patched host Qt/Brotli.
-    portalPackage = pkgs.xdg-desktop-portal-hyprland.overrideAttrs (_: {
-      version = "1.4.0+date=2026-07-18_08d99f7";
-      src = inputs.hyprland.inputs.xdph;
-    });
   };
 
   # Polkit authentication agent

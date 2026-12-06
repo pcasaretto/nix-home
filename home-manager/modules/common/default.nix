@@ -17,7 +17,6 @@
     ./git.nix
     ./kitty.nix
     ./lnav.nix
-    ./nushell.nix
     ./starship.nix
     ./tmux.nix
     ./try.nix

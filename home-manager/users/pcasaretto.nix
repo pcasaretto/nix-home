@@ -10,7 +10,6 @@
     ../modules/common
     ../modules/darwin
     ../modules/darwin/mac-app-util.nix
-    ../modules/common/doom.nix
   ];
 
   home.stateVersion = "23.05";

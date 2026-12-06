@@ -11,9 +11,7 @@
     # ./nvim.nix
     ../../../home-manager/modules/common
     ../../../home-manager/linux
-    ../../../home-manager/modules/common/doom.nix
   ];
-
 
   # Keep the Tern tailnet server declarative and pass it the Nix-managed access
   # policy. The downloaded closed-beta binary remains installed by Tern.
@@ -73,7 +71,6 @@
 
       # Applications
       omp # Oh My Pi, via the additions overlay
-      chromium # Web browser (ARM-compatible)
 
       # Additional useful tools
       networkmanagerapplet # Network management

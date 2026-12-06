@@ -1,13 +1,16 @@
-{ config, pkgs, lib, ... }:
-
-let
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}: let
   inherit (config.services.cyberspace) domain;
   inherit (config.services.cyberspace) ports;
 
   # Caddy with Cloudflare DNS plugin for Let's Encrypt DNS-01 challenge
   caddyWithCloudflare = pkgs.caddy.withPlugins {
-    plugins = [ "github.com/caddy-dns/cloudflare@v0.2.2" ];
-    hash = "sha256-4QbLyUaZ+5P+ZOotM6D3w275RDD/NaprzMS2orX7I6I=";
+    plugins = ["github.com/caddy-dns/cloudflare@v0.2.2"];
+    hash = "sha256-+cxpEgSBt1CHSd6TppCMmvZVZEUkJrBF0fpnKcEfhbs=";
   };
 
   # Common TLS config for all services
@@ -17,8 +20,7 @@ let
       resolvers 1.1.1.1 8.8.8.8
     }
   '';
-in
-{
+in {
   imports = [
     ./services
   ];
@@ -64,9 +66,9 @@ in
 
     # Pass Cloudflare API token to Caddy
     systemd.services.caddy = {
-      after = [ "tailscaled.service" "network-online.target" ];
-      wants = [ "network-online.target" ];
-      requires = [ "tailscaled.service" ];
+      after = ["tailscaled.service" "network-online.target"];
+      wants = ["network-online.target"];
+      requires = ["tailscaled.service"];
       serviceConfig = {
         EnvironmentFile = config.sops.secrets.cloudflare-api-token.path;
       };
@@ -77,10 +79,10 @@ in
 
     # Firewall: allow HTTPS on Tailscale interface only
     networking.firewall.interfaces.tailscale0 = {
-      allowedTCPPorts = [ 80 443 ];
+      allowedTCPPorts = [80 443];
     };
 
     # Also serve the same Caddy hostnames to clients on the local LAN.
-    networking.firewall.interfaces.wlan0.allowedTCPPorts = [ 80 443 ];
+    networking.firewall.interfaces.wlan0.allowedTCPPorts = [80 443];
   };
 }

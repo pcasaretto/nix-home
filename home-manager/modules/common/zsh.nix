@@ -1,24 +1,24 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
-  gitFilesScript = ./zsh/git-files.nu;
+  fdCommand = "fd --type f --strip-cwd-prefix";
+  # Downstream flakes may still consume these modules with Home Manager
+  # 25.11; `fileWidget.command` only exists from 26.05 on.
+  isNewHomeManager = lib.versionAtLeast config.home.version.release "26.05";
   customZshStuff =
     builtins.concatStringsSep "\n"
-    (
-      (map builtins.readFile [
-        ./zsh/functions/git-utils.zsh
-        ./zsh/functions/e.zsh
-        ./zsh/functions/dev.zsh
-        ./zsh/correction.zsh
-        ./zsh/completion.zsh
-        ./zsh/history.zsh
-        ./zsh/vi-mode.zsh
-        ./zsh/fzf-git.zsh
-      ])
-      ++ ["export FZF_GIT_FILES_SCRIPT=${gitFilesScript}"]
-    );
+    (map builtins.readFile [
+      ./zsh/functions/git-utils.zsh
+      ./zsh/functions/e.zsh
+      ./zsh/functions/dev.zsh
+      ./zsh/correction.zsh
+      ./zsh/completion.zsh
+      ./zsh/history.zsh
+      ./zsh/vi-mode.zsh
+    ]);
 in {
   programs.zsh = {
     dotDir = "${config.xdg.configHome}/zsh";
@@ -57,10 +57,16 @@ in {
     ];
   };
 
-  programs.fzf = rec {
-    enable = true;
-    defaultCommand = "fd --type f --strip-cwd-prefix";
-    fileWidgetCommand = defaultCommand;
-    enableZshIntegration = true;
-  };
+  programs.fzf =
+    {
+      enable = true;
+      defaultCommand = fdCommand;
+      enableZshIntegration = true;
+    }
+    // lib.optionalAttrs isNewHomeManager {
+      fileWidget.command = fdCommand;
+    }
+    // lib.optionalAttrs (!isNewHomeManager) {
+      fileWidgetCommand = fdCommand;
+    };
 }

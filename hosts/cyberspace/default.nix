@@ -93,17 +93,15 @@
 
   # Use the installer-provided firmware without publishing it in this public
   # repository. The NAR hash makes the host-local input reproducible.
-  hardware.asahi.peripheralFirmwareDirectory = (builtins.fetchTree {
-    type = "path";
-    path = "/boot/vendorfw";
-    narHash = "sha256-tTQYYxEOWTYCePwohNVzJhf2rbBmRt2fJzgDfGa7tlE=";
-  }).outPath;
+  hardware.asahi.peripheralFirmwareDirectory =
+    (builtins.fetchTree {
+      type = "path";
+      path = "/boot/vendorfw";
+      narHash = "sha256-tTQYYxEOWTYCePwohNVzJhf2rbBmRt2fJzgDfGa7tlE=";
+    }).outPath;
   hardware.asahi.enable = true;
   # Optional AVD firmware is not provided by the pinned 26.05 package set.
   hardware.asahi.avd.enable = false;
-
-  # Use the systemd initrd; the scripted initrd is deprecated in NixOS 26.05.
-  boot.initrd.systemd.enable = true;
 
   # The 476 MiB ESP cannot hold kernels for GRUB's default 100 generations.
   # Keep the current generation plus two rollback entries on /boot.
@@ -120,18 +118,22 @@
       # Python package set.
       (final: prev: {
         open-webui = prev.open-webui.overridePythonAttrs (old: {
-          dependencies = builtins.map (dep:
-            if (dep.pname or null) == "brotlicffi" then
-              prev.python3Packages.brotlicffi.overridePythonAttrs (_old: rec {
-                version = "1.2.1.0";
-                src = final.fetchPypi {
-                  pname = "brotlicffi";
-                  inherit version;
-                  hash = "sha256-XQuJ6Vn2Q6q0xYwVwG4eh7b2YF5eiMPBwo9c4cWMTl8=";
-                };
-              })
-            else dep
-          ) old.dependencies;
+          dependencies =
+            builtins.map (
+              dep:
+                if (dep.pname or null) == "brotlicffi"
+                then
+                  prev.python3Packages.brotlicffi.overridePythonAttrs (_old: rec {
+                    version = "1.2.1.0";
+                    src = final.fetchPypi {
+                      pname = "brotlicffi";
+                      inherit version;
+                      hash = "sha256-XQuJ6Vn2Q6q0xYwVwG4eh7b2YF5eiMPBwo9c4cWMTl8=";
+                    };
+                  })
+                else dep
+            )
+            old.dependencies;
         });
       })
       outputs.overlays.spellbook
