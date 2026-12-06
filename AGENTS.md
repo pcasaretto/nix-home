@@ -19,20 +19,6 @@ Use the current flake outputs as the source of truth for host names and paths;
 do not assume old hosts such as `heatseeker` or `overdose` still exist.
 Preserve Darwin support when changing shared configuration.
 
-## Worktree identity and commits
-
-On this workstation, `/srv/nix-home` is the user's checkout. Tool-created
-copies under `/tmp` are disposable; never edit, verify, or commit there unless
-the user explicitly requests it.
-
-Before changing files or running checks, resolve the root with `pwd` and
-`git rev-parse --show-toplevel` from `/srv/nix-home`. Use that explicit path
-for file operations and `commit.draft({ repo: "/srv/nix-home" })`. Review
-`git status --short` in that checkout first and preserve unrelated changes.
-Run verification and check status there again. If `/srv/nix-home` is
-unavailable or points to a different repository, stop before making changes
-and report the mismatch.
-
 ## Safe NixOS evaluation and build
 
 Run commands from the repository root. The following target the current
