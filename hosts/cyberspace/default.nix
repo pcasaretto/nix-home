@@ -30,6 +30,7 @@
     inputs.sops-nix.nixosModules.sops
 
     inputs.nixos-apple-silicon.nixosModules.apple-silicon-support
+    inputs.rex.nixosModules.default
 
     # Centralized port allocation
     ./ports.nix
@@ -57,6 +58,19 @@
     ./budget-deployment.nix
     # No longer needed - Caddy handles TLS certs automatically:
     # ./tailscale-certs.nix
+  ];
+
+  services.rex = {
+    enable = true;
+    package = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex;
+    extraListen = [
+      "tailnet://:${toString config.services.cyberspace.ports.remoteAccess.rex}"
+    ];
+    tailnetAllowIdentified = false;
+  };
+
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
+    config.services.cyberspace.ports.remoteAccess.rex
   ];
 
   # hardware.asahi.peripheralFirmwareDirectory = pkgs.requireFile {

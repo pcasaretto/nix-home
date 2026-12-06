@@ -80,6 +80,8 @@
 
     fiveetools.url = "path:./flake-inputs/5etools";
     fiveetools.inputs.nixpkgs.follows = "nixpkgs-nixos";
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+    rex.inputs.nixpkgs.follows = "nixpkgs-nixos";
 
     mysecrets = {
       url = "git+https://github.com/pcasaretto/nix-secrets.git?shallow=1";

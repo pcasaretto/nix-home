@@ -99,6 +99,13 @@
             description = "Cyberspace Budget API (loopback only)";
           };
         };
+        remoteAccess = {
+          rex = lib.mkOption {
+            type = lib.types.port;
+            default = 7297;
+            description = "Rex Tailscale listener port";
+          };
+        };
 
         # Core Monitoring Services (9000-9099)
         monitoring = {
@@ -228,6 +235,7 @@
       - 9700-9799: Application exporters
       - 10000-10999: Smart home / IoT services
       - 11000-11999: AI/ML services
+      - 7297: Rex remote access, Tailscale interface only
       - 51000-51999: P2P and peer ports
     '';
   };
