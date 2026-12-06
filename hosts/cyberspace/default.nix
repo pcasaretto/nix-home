@@ -62,12 +62,21 @@
 
   services.rex = {
     enable = true;
+    user = "pcasaretto";
+    group = "users";
     package = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex;
     extraListen = [
       "tailnet://:${toString config.services.cyberspace.ports.remoteAccess.rex}"
     ];
     tailnetAllowIdentified = false;
   };
+
+  # Migrate the state written by the earlier rex service account. systemd
+  # chowns /var/lib/rex itself, but not the session state already inside it.
+  systemd.tmpfiles.rules = [
+    "d /var/lib/rex 0700 pcasaretto users -"
+    "Z /var/lib/rex 0700 pcasaretto users -"
+  ];
 
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
     config.services.cyberspace.ports.remoteAccess.rex
