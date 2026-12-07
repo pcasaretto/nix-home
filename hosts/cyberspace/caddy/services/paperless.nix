@@ -64,6 +64,10 @@ in {
     };
   };
 
+  # The 26.11 checksum migration reads every document from the NAS; the
+  # default 90s start timeout kills it and the restart loop never finishes.
+  systemd.services.paperless-scheduler.serviceConfig.TimeoutStartSec = "30min";
+
   # Auto-login still requires the target Django user to exist. Create it after
   # Paperless has migrated its database and before the web interface starts.
   systemd.services.paperless-admin-init = {
