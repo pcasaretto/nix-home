@@ -1,8 +1,37 @@
 # Cyberspace Budget private preview deployment
 
-Paulo explicitly authorized deployment to inspect the prototype. Deployment activated successfully; this is not a production-readiness declaration.
+## Current release workflow
 
-## Live configuration
+NixOS owns the service account, secrets, database directory, routing, and release command. It does not build, test, install, or select a budget version. The API and web root use the same GC-rooted profile, `/nix/var/nix/profiles/cyberspace-budget-preview`. An OS switch preserves its selection; on a new host with no release, systemd skips the API until the first app deploy.
+
+**One-time host setup:** `budget-preview-release` comes from the active NixOS configuration, not the app build. On `cyberspace`, check `test -x /run/current-system/sw/bin/budget-preview-release`. If it is missing, check the selected release as described below, review the host changes, and have the operator activate them with `sudo nixos-rebuild switch --flake /srv/nix-home#cyberspace`. This installs the command, its authorization policy, and the unit that uses the release profile. Subsequent app deploys do not need `sudo` or a host switch.
+
+If the dispatcher reports `/run/wrappers/bin/pkexec: No such file or directory`, the command is installed but its privilege wrapper is not. On NixOS 26.11 the module enables `security.polkit.enablePkexecWrapper` when a release operator is configured. Activate the corrected host configuration before retrying; the ordinary `pkexec` binary in the Nix store is not a substitute.
+
+To verify delegated releases without activating the host, run the VM test from the repository root. It uses the host's pinned nixpkgs, disables sudo, and exercises both the release operator and an unauthorized account:
+
+```sh
+nix build --no-link --impure --expr 'import ./hosts/cyberspace/tests/budget-release.nix { pkgs = (builtins.getFlake (toString ./.)).nixosConfigurations.cyberspace.pkgs; }'
+```
+
+The application has its own flake and dependency lock under `pkgs/cyberspace-budget`. From the repository root on `cyberspace`, as the configured release operator:
+
+```sh
+release=$(nix build --no-link --print-out-paths ./pkgs/cyberspace-budget) &&
+  budget-preview-release deploy "$release"
+```
+
+This is the release gate: a failed build or app test leaves the existing release alone. A successful deploy selects the package, restarts only the API, and checks its health. To select the preceding retained generation, run `budget-preview-release rollback`. This rolls back code, not SQLite data; check schema compatibility before rolling back. Host and app rollbacks are independent. Do not delete profile generations needed for recovery.
+
+For the first host cutover, check `readlink -e /nix/var/nix/profiles/cyberspace-budget-preview` before switching. If a release is selected, that is the version the new unit will serve, even if the old unit points elsewhere. If no profile exists, deploy an explicitly chosen release once the new unit is installed. No application build or test is required just to upgrade NixOS.
+
+Check the boundary after changing host integration with `bash tests/cyberspace-budget-isolation.sh`. It inspects the host derivation's transitive build dependencies without running budget tests or activating the host.
+
+## Historical deployment records
+
+The following records describe earlier whole-host deployments, not the current procedure.
+
+### Original live configuration
 
 - Origin: `https://budget.cyberspace.pcasaretto.com`
 - Service: `cyberspace-budget.service`, dedicated `cyberspace-budget` user.

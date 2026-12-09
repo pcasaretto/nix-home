@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, ... }:
 let
   cfg = config.services.cyberspace.budget;
   inherit (config.services.cyberspace) domain;
@@ -23,7 +23,7 @@ in {
     services.caddy.virtualHosts."budget.${domain}".extraConfig = ''
       ${config.services.cyberspace.tlsConfig}
       ${privatePeerFilter}
-      root * ${pkgs.cyberspace-budget}/share/cyberspace-budget/web
+      root * ${cfg.releaseProfile}/share/cyberspace-budget/web
       encode zstd gzip
       header {
         Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"

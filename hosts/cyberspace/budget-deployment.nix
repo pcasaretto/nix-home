@@ -4,6 +4,7 @@
   services.cyberspace.budget = {
     enable = true;
     keylessPreview.enable = true;
+    keylessPreview.releaseUser = "pcasaretto";
     environmentFile = "/var/lib/cyberspace-budget-secrets/api.env";
   };
 }

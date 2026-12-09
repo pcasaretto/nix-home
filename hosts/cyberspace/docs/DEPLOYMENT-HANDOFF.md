@@ -1,4 +1,6 @@
-# Cyberspace Budget deployment handoff
+# Cyberspace Budget: original deployment handoff
+
+Historical record. For current build, deploy, and rollback commands, use the [budget preview runbook](budget-preview-deployment.md#current-release-workflow).
 
 Status: deployment configuration prepared; nothing activated. The service defaults to disabled and the dashboard/Caddy host are only configured when `services.cyberspace.budget.enable = true`. Do not enable until the credential file and authentication design have been explicitly reviewed.
 
