@@ -42,9 +42,15 @@ route:
 
 Sublarr's provider layer accepts `pt`, not `pb` or BCP-47 `pt-BR`.
 The seeded profile is named `Portuguese (Brazil)` and targets `pt`; provider
-results may be Brazilian or European Portuguese. The Ollama translation target
-uses the profile's display name. Re-scan wanted items after changing a
-profile's target language.
+results may be Brazilian or European Portuguese. Re-scan wanted items after
+changing a profile's target language.
+
+Translation uses the `openai_compat` backend pointed at the Fireworks
+connection from Open WebUI (`https://api.fireworks.ai/inference/v1`,
+`accounts/fireworks/models/deepseek-v4p1-flash-1017`). The provider key is
+stored in Sublarr's DB; if it is rotated in Open WebUI, update the Sublarr
+backend config too. Ollama keeps the local `qwen3:latest` model for health
+checks and non-translation AI features, not for translation.
 
 Provider coverage in the current state:
 
