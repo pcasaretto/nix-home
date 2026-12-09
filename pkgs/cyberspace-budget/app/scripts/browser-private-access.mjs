@@ -39,7 +39,7 @@ function render(apiPort,enabled,denied=false){
  return template.match(/extraConfig = ''\n([^]*?)\n    '';/)[1]
  .replace('${config.services.cyberspace.tlsConfig}','')
  .replace('${privatePeerFilter}',peer).replace('${proxy}',proxy)
- .replace('${pkgs.cyberspace-budget}/share/cyberspace-budget/web',join(root,'dist-web'));
+ .replace('${cfg.releaseProfile}/share/cyberspace-budget/web',join(root,'dist-web'));
 }
 async function proxy(apiPort,enabled,denied=false){
  const p=await port(),config=join(temp,`${p}.Caddyfile`);
