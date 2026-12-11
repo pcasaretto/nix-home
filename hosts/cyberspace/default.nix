@@ -52,6 +52,7 @@
     ./metrics
     ./clawdbot.nix
     ./external-drive.nix
+    ./subtitle-manager.nix
     ./ha-mcp.nix
     ./nomad.nix
     ./budget.nix

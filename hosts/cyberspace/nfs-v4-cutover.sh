@@ -52,7 +52,7 @@ if findmnt -rn -M "$probe_mount" >/dev/null; then
 fi
 
 nas_consumers=(
-  podman-sublarr jellyfin jellyfin-admin-init
+  subtitle-manager jellyfin jellyfin-admin-init
   radarr radarr-setup radarr-telegram-setup radarr-prowlarr-sync
   sonarr sonarr-setup sonarr-telegram-setup sonarr-prowlarr-sync
   transmission prometheus-transmission-exporter

@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 
 config="$(nix eval --impure --json --expr '
 let
-  flake = builtins.getFlake (toString ./.);
+  flake = builtins.getFlake ("path:" + toString ./.);
   c = flake.nixosConfigurations.cyberspace.config;
   nasConsumers = [
-    "podman-sublarr" "jellyfin" "jellyfin-admin-init"
+    "subtitle-manager" "jellyfin" "jellyfin-admin-init"
     "radarr" "radarr-setup" "radarr-telegram-setup" "radarr-prowlarr-sync"
     "sonarr" "sonarr-setup" "sonarr-telegram-setup" "sonarr-prowlarr-sync"
     "transmission" "prometheus-transmission-exporter"

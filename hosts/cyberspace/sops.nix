@@ -49,6 +49,14 @@
     mode = "0440";
   };
 
+  # Subtitle provider and local Open WebUI credentials (encrypted input key required).
+  sops.secrets.subtitle-manager-accounts = {
+    sopsFile = "${inputs.mysecrets}/secrets/cyberspace.yaml";
+    owner = "root";
+    group = "root";
+    mode = "0400";
+  };
+
   sops.secrets.prowlarr-api-key = {
     sopsFile = "${inputs.mysecrets}/secrets/cyberspace.yaml";
     owner = "prowlarr";

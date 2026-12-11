@@ -44,7 +44,7 @@
   '';
 
   nasConsumers = [
-    "podman-sublarr"
+    "subtitle-manager"
     "jellyfin"
     "jellyfin-admin-init"
     "radarr"

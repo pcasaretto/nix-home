@@ -9,4 +9,5 @@ pkgs: {
   gamecontroller-udev-rules = pkgs.callPackage ./gamecontroller-udev-rules {};
   clawdbot = pkgs.callPackage ./clawdbot {};
   openai-tunnel-client = pkgs.callPackage ./openai-tunnel-client {};
+  subtitle-manager = pkgs.callPackage ./subtitle-manager {};
 }

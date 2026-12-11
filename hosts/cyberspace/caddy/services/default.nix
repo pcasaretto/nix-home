@@ -9,7 +9,6 @@
     ./jellyfin.nix
     ./sonarr.nix
     ./radarr.nix
-    ./sublarr.nix
     ./prowlarr.nix
     ./transmission.nix
     ./pihole.nix
