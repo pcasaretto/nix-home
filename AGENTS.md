@@ -42,7 +42,6 @@ This is a Nix flake-based configuration for managing macOS systems using nix-dar
 
 - `heatseeker` - Work machine (user: paulo.casaretto)
 - `littlelover` - Personal machine (user: pcasaretto)
-- `overdose` - Additional machine
 
 ### Adding a New Host
 

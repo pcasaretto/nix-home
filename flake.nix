@@ -16,18 +16,19 @@
   };
 
   inputs = {
-    # Nixpkgs
-    nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-26.05-darwin";
+    # The macOS and NixOS channels advance independently.
+    nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-26.11";
+    nixpkgs-nixos.url = "github:nixos/nixpkgs/nixos-26.11";
     # You can access packages and modules from different nixpkgs revs
     # at the same time. Here's an working example:
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     # Also see the 'unstable-packages' overlay at 'overlays/default.nix'.
 
     # Home manager
-    home-manager.url = "github:nix-community/home-manager"; # master branch for programs.claude-code
-    home-manager.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
-    darwin.url = "github:lnl7/nix-darwin/nix-darwin-26.05";
+    darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     darwin.inputs.nixpkgs.follows = "nixpkgs";
 
     dotenv.url = "github:pcasaretto/dotenv";
@@ -36,7 +37,7 @@
     flake-utils.url = "github:numtide/flake-utils";
 
     sops-nix.url = "github:mic92/sops-nix";
-    sops-nix.inputs.nixpkgs.follows = "nixpkgs";
+    sops-nix.inputs.nixpkgs.follows = "nixpkgs-nixos";
 
     catppuccin.url = "github:catppuccin/nix";
     catppuccin.inputs.nixpkgs.follows = "nixpkgs";
@@ -72,6 +73,7 @@
   outputs = {
     self,
     nixpkgs,
+    nixpkgs-nixos,
     home-manager,
     ...
   } @ inputs: let
@@ -86,12 +88,16 @@
     # This is a function that generates an attribute by calling a function you
     # pass to it, with each system as an argument
     forAllSystems = nixpkgs.lib.genAttrs systems;
+    pkgsFor = system:
+      (if nixpkgs.lib.hasSuffix "-darwin" system
+        then nixpkgs
+        else nixpkgs-nixos).legacyPackages.${system};
   in {
     # Your custom packages
     # Accessible through 'nix build', 'nix shell', etc
-    packages = forAllSystems (system: import ./pkgs nixpkgs.legacyPackages.${system});
+    packages = forAllSystems (system: import ./pkgs (pkgsFor system));
     devShells = forAllSystems (system: let
-      pkgs = nixpkgs.legacyPackages.${system};
+      pkgs = pkgsFor system;
     in {
       keyboards = pkgs.mkShell {
         packages = [
@@ -103,7 +109,7 @@
     });
     # Formatter for your nix files, available through 'nix fmt'
     # Other options beside 'alejandra' include 'nixpkgs-fmt'
-    formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.alejandra);
+    formatter = forAllSystems (system: (pkgsFor system).alejandra);
 
     # Your custom packages and modifications, exported as overlays
     overlays = import ./overlays {inherit inputs;};
@@ -135,7 +141,7 @@
       # to a private overlay flake that consumes this one as an input.
       # See README "Consuming this flake from another flake".
       "pcasaretto@littlelover" = home-manager.lib.homeManagerConfiguration {
-        pkgs = inputs.nixpkgs-unstable.legacyPackages.aarch64-darwin;
+        pkgs = pkgsFor "aarch64-darwin";
         extraSpecialArgs = {inherit inputs outputs;};
         modules = [
           ./home-manager/users/pcasaretto-littlelover.nix
@@ -169,32 +175,6 @@
           ./hosts/common/darwin
           ./hosts/common/darwin/mac-app-util.nix
           ./hosts/littlelover
-        ];
-      };
-
-      overdose = inputs.darwin.lib.darwinSystem {
-        specialArgs = {inherit inputs outputs;};
-        modules = [
-          {
-            # given the users in this list the right to specify additional substituters via:
-            #    1. `nixConfig.substituters` in `flake.nix`
-            nix.settings = {
-              trusted-users = ["pcasaretto"];
-
-              substituters = [
-                "https://cache.nixos.org"
-                "https://nix-community.cachix.org"
-              ];
-
-              trusted-public-keys = [
-                "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-              ];
-            };
-          }
-          ./hosts/common/core
-          ./hosts/common/darwin
-          ./hosts/common/darwin/mac-app-util.nix
-          ./hosts/overdose
         ];
       };
     };
