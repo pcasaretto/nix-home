@@ -6,6 +6,9 @@
   ...
 }: {
   config = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    targets.darwin.copyApps.enable = true;
+    targets.darwin.linkApps.enable = false;
+
     services.macos-remap-keys = {
       enable = true;
       keyboard.Capslock = "Control";

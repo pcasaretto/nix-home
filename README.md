@@ -15,8 +15,11 @@ to a functional configuration using Nix. It's still a work in progress.
 4. `sudo darwin-rebuild switch --flake .`
 
 Darwin and standalone macOS Home Manager use the `nixpkgs-26.11` channel.
-`mac-app-util` follows that channel too, to use an SBCL runtime compatible
-with macOS 27 during activation.
+Apps are copied natively to `/Applications/Nix Apps` by nix-darwin and to
+`~/Applications/Home Manager Apps` by Home Manager. The old `Nix Trampolines`
+and `Home Manager Trampolines` folders are no longer updated; after switching,
+replace any Dock shortcuts pointing to them with shortcuts to the copied apps.
+
 From a Mac, build both outputs without switching:
 
 ```sh
@@ -83,10 +86,12 @@ Exposed outputs:
   shared base user; imports common + darwin)
 - `darwinModules.core`           — `hosts/common/core`
 - `darwinModules.darwin`         — `hosts/common/darwin`
-- `darwinModules.mac-app-util`   — `hosts/common/darwin/mac-app-util.nix`
 - `overlays.*`                   — `additions`, `modifications`,
   `unstable-packages`, `apple-silicon`
 - `packages.<system>.*`          — custom packages from `pkgs/`
+
+Downstream flakes should drop imports of `darwinModules.mac-app-util` and any
+overrides of the `mac-app-util` input. The native app copying replaces it.
 
 Profiles under `home-manager/modules/profiles/` are intentionally NOT exposed.
 They are per-environment leaves and should be composed inside the consumer

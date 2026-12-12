@@ -13,7 +13,6 @@ in {
   imports = [
     ../modules/common
     ../modules/darwin # no-op on Linux
-    ../modules/darwin/mac-app-util.nix # disables itself on Linux
     ../modules/common/doom.nix
   ];
 

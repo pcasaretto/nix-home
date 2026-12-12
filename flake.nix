@@ -42,11 +42,6 @@
     catppuccin.url = "github:catppuccin/nix";
     catppuccin.inputs.nixpkgs.follows = "nixpkgs";
 
-    mac-app-util.url = "github:hraban/mac-app-util";
-    # macOS 27 needs the newer SBCL runtime from the Darwin channel.
-    mac-app-util.inputs.nixpkgs.follows = "nixpkgs";
-    # mac-app-util.inputs.treefmt-nix.nixpkgs.follows = "nixpkgs";
-
     nix-index-database.url = "github:nix-community/nix-index-database";
     nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -132,7 +127,6 @@
     darwinModules = {
       core = ./hosts/common/core;
       darwin = ./hosts/common/darwin;
-      mac-app-util = ./hosts/common/darwin/mac-app-util.nix;
     };
 
     # Standalone home-manager configurations
@@ -174,7 +168,6 @@
           }
           ./hosts/common/core
           ./hosts/common/darwin
-          ./hosts/common/darwin/mac-app-util.nix
           ./hosts/littlelover
         ];
       };
