@@ -9,6 +9,9 @@
   config = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     targets.darwin.copyApps.enable = false;
     targets.darwin.linkApps.enable = true;
+    # Keep the new link separate so Home Manager can check it before activation,
+    # even when the previous generation left a real copied-app directory.
+    targets.darwin.linkApps.directory = lib.mkDefault "Library/Application Support/nix-home/Linked Apps";
     home.activation.syncAppTrampolines = let
       appUtil = pkgs.callPackage ../../../pkgs/mac-app-util {};
       source = lib.escapeShellArg config.targets.darwin.linkApps.directory;

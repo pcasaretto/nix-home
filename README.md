@@ -18,12 +18,9 @@ Darwin and standalone macOS Home Manager use the `nixpkgs-26.11` channel.
 nix-darwin copies system apps to `/Applications/Nix Apps` and does not need
 trampolines. Home Manager links its apps and runs the local Rust `mac-app-util`
 to create launchers in `~/Applications/Home Manager Trampolines`. It also
-retargets matching Dock pins that still point into `/nix/store`.
-
-Before the first Home Manager switch from native copying, move any real
-`~/Applications/Home Manager Apps` directory aside so Home Manager can install
-its symlink. If the trampoline directory still contains legacy AppleScript
-launchers, move it aside too; the Rust tool will not overwrite unmanaged apps.
+retargets matching Dock pins from the Nix store or the previous copied-app
+directory. Activation automatically backs up the old copied-app folder and
+legacy AppleScript launchers under `~/Applications/.nix-home-app-backup-*`.
 
 From a Mac, build both outputs without switching:
 
