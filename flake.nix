@@ -43,7 +43,8 @@
     catppuccin.inputs.nixpkgs.follows = "nixpkgs";
 
     mac-app-util.url = "github:hraban/mac-app-util";
-    # mac-app-util.inputs.nixpkgs.follows = "nixpkgs";
+    # macOS 27 needs the newer SBCL runtime from the Darwin channel.
+    mac-app-util.inputs.nixpkgs.follows = "nixpkgs";
     # mac-app-util.inputs.treefmt-nix.nixpkgs.follows = "nixpkgs";
 
     nix-index-database.url = "github:nix-community/nix-index-database";

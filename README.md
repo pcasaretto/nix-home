@@ -15,6 +15,8 @@ to a functional configuration using Nix. It's still a work in progress.
 4. `sudo darwin-rebuild switch --flake .`
 
 Darwin and standalone macOS Home Manager use the `nixpkgs-26.11` channel.
+`mac-app-util` follows that channel too, to use an SBCL runtime compatible
+with macOS 27 during activation.
 From a Mac, build both outputs without switching:
 
 ```sh
