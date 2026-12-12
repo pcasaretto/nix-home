@@ -1,0 +1,8 @@
+[package]
+name = "mac-app-util"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+plist = "1.9"
+tempfile = "3"

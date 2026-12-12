@@ -15,10 +15,15 @@ to a functional configuration using Nix. It's still a work in progress.
 4. `sudo darwin-rebuild switch --flake .`
 
 Darwin and standalone macOS Home Manager use the `nixpkgs-26.11` channel.
-Apps are copied natively to `/Applications/Nix Apps` by nix-darwin and to
-`~/Applications/Home Manager Apps` by Home Manager. The old `Nix Trampolines`
-and `Home Manager Trampolines` folders are no longer updated; after switching,
-replace any Dock shortcuts pointing to them with shortcuts to the copied apps.
+nix-darwin copies system apps to `/Applications/Nix Apps` and does not need
+trampolines. Home Manager links its apps and runs the local Rust `mac-app-util`
+to create launchers in `~/Applications/Home Manager Trampolines`. It also
+retargets matching Dock pins that still point into `/nix/store`.
+
+Before the first Home Manager switch from native copying, move any real
+`~/Applications/Home Manager Apps` directory aside so Home Manager can install
+its symlink. If the trampoline directory still contains legacy AppleScript
+launchers, move it aside too; the Rust tool will not overwrite unmanaged apps.
 
 From a Mac, build both outputs without switching:
 
@@ -91,7 +96,8 @@ Exposed outputs:
 - `packages.<system>.*`          — custom packages from `pkgs/`
 
 Downstream flakes should drop imports of `darwinModules.mac-app-util` and any
-overrides of the `mac-app-util` input. The native app copying replaces it.
+overrides of the old `mac-app-util` input. `homeManagerModules.darwin` now uses
+the repository-local Rust tool.
 
 Profiles under `home-manager/modules/profiles/` are intentionally NOT exposed.
 They are per-environment leaves and should be composed inside the consumer

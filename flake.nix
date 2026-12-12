@@ -91,7 +91,13 @@
   in {
     # Your custom packages
     # Accessible through 'nix build', 'nix shell', etc
-    packages = forAllSystems (system: import ./pkgs (pkgsFor system));
+    packages = forAllSystems (system: let
+      pkgs = pkgsFor system;
+    in
+      import ./pkgs pkgs
+      // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        mac-app-util = pkgs.callPackage ./pkgs/mac-app-util {};
+      });
     devShells = forAllSystems (system: let
       pkgs = pkgsFor system;
     in {

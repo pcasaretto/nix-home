@@ -2,12 +2,22 @@
 # the config applies only on Darwin.
 {
   lib,
+  config,
   pkgs,
   ...
 }: {
   config = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-    targets.darwin.copyApps.enable = true;
-    targets.darwin.linkApps.enable = false;
+    targets.darwin.copyApps.enable = false;
+    targets.darwin.linkApps.enable = true;
+    home.activation.syncAppTrampolines = let
+      appUtil = pkgs.callPackage ../../../pkgs/mac-app-util {};
+      source = lib.escapeShellArg config.targets.darwin.linkApps.directory;
+    in
+      lib.hm.dag.entryAfter ["linkGeneration"] ''
+        run ${lib.getExe appUtil} sync-trampolines \
+          "$HOME"/${source} "$HOME/Applications/Home Manager Trampolines" \
+          ${lib.getExe pkgs.dockutil}
+      '';
 
     services.macos-remap-keys = {
       enable = true;
