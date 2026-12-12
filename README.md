@@ -11,10 +11,20 @@ to a functional configuration using Nix. It's still a work in progress.
 
 ### Mac OS
 
-3. bootstrap with `sudo nix run nix-darwin/nix-darwin-24.11#darwin-rebuild -- switch --flake`
+3. bootstrap with `sudo nix run github:nix-darwin/nix-darwin/nix-darwin-26.11#darwin-rebuild -- switch --flake .`
 4. `sudo darwin-rebuild switch --flake .`
 
+Darwin and standalone macOS Home Manager use the `nixpkgs-26.11` channel.
+From a Mac, build both outputs without switching:
+
+```sh
+nix build --no-link .#darwinConfigurations.littlelover.system \
+  '.#homeConfigurations."pcasaretto@littlelover".activationPackage'
+```
+
 ### NixOS
+
+NixOS and its integrated Home Manager use the `nixos-26.11` channel.
 
 See [AGENTS.md](AGENTS.md#safe-nixos-evaluation-and-build) for the current NixOS
 host entry point and non-activating evaluation/build workflow.
@@ -34,15 +44,15 @@ Example consumer `flake.nix`:
 ```nix
 {
   inputs = {
-    nixpkgs.url          = "github:nixos/nixpkgs/nixpkgs-25.11-darwin";
+    nixpkgs.url          = "github:nixos/nixpkgs/nixpkgs-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    home-manager.url     = "github:nix-community/home-manager";
-    home-manager.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    darwin.url           = "github:lnl7/nix-darwin/nix-darwin-25.11";
+    home-manager.url     = "github:nix-community/home-manager/release-26.11";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+    darwin.url           = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     darwin.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-home-base.url = "github:pcasaretto/nix-home";
-    nix-home-base.inputs.nixpkgs.follows          = "nixpkgs";
+    nix-home-base.inputs.nixpkgs-darwin.follows   = "nixpkgs";
     nix-home-base.inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     nix-home-base.inputs.home-manager.follows     = "home-manager";
     nix-home-base.inputs.darwin.follows           = "darwin";
@@ -50,7 +60,7 @@ Example consumer `flake.nix`:
 
   outputs = { home-manager, nix-home-base, ... }@inputs: {
     homeConfigurations."yourname" = home-manager.lib.homeManagerConfiguration {
-      pkgs = inputs.nixpkgs-unstable.legacyPackages.aarch64-darwin;
+      pkgs = inputs.nixpkgs.legacyPackages.aarch64-darwin;
       extraSpecialArgs = { inherit inputs; };
       modules = [
         nix-home-base.homeManagerModules.base-user

@@ -18,9 +18,9 @@
   };
 
   inputs = {
-    # Nixpkgs - separate inputs for darwin and nixos
-    nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-25.11-darwin";
-    nixpkgs-nixos.url = "github:nixos/nixpkgs/release-26.11";
+    # The macOS and NixOS channels advance independently.
+    nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.11";
+    nixpkgs-nixos.url = "github:nixos/nixpkgs/nixos-26.11";
     # You can access packages and modules from different nixpkgs revs
     # at the same time. Here's an working example:
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -30,11 +30,11 @@
 
     # Home manager
     home-manager.url = "github:nix-community/home-manager/release-26.11";
-    home-manager.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs-darwin";
     home-manager-nixos.url = "github:nix-community/home-manager/release-26.11";
     home-manager-nixos.inputs.nixpkgs.follows = "nixpkgs-nixos";
 
-    darwin.url = "github:lnl7/nix-darwin/nix-darwin-25.11";
+    darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     darwin.inputs.nixpkgs.follows = "nixpkgs-darwin";
 
     dotenv.url = "github:pcasaretto/dotenv";
@@ -157,7 +157,7 @@
       # to a private overlay flake that consumes this one as an input.
       # See README "Consuming this flake from another flake".
       "pcasaretto@littlelover" = home-manager.lib.homeManagerConfiguration {
-        pkgs = inputs.nixpkgs-unstable.legacyPackages.aarch64-darwin;
+        pkgs = nixpkgs-darwin.legacyPackages.aarch64-darwin;
         extraSpecialArgs = {inherit inputs outputs;};
         modules = [
           ./home-manager/users/pcasaretto-littlelover.nix
